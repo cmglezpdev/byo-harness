@@ -3,6 +3,7 @@ import { isToolUIPart } from 'ai'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Streamdown } from 'streamdown'
+import { calculateContext, ContextRing } from '@/components/context-ring'
 import { ModelPicker, useModelChoice } from '@/components/model-picker'
 import { PermissionPicker } from '@/components/permission-picker'
 import { ReasoningBlock } from '@/components/reasoning-block'
@@ -62,6 +63,9 @@ export default function App() {
           autoFocus
         />
         <InputGroupAddon align="block-end" className="justify-end gap-1">
+          {current && (
+            <ContextRing usedTokens={calculateContext(messages)} maxTokens={current.contextWindow} />
+          )}
           {current && effort && (
             <ModelPicker
               models={models}
@@ -150,6 +154,7 @@ export default function App() {
                                 }
                                 return null
                               })}
+
                               {!streaming && (
                                 <UsageFooter metadata={message.metadata} models={models} />
                               )}

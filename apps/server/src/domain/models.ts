@@ -17,6 +17,7 @@ export interface ModelInfo {
   efforts: Effort[];
   defaultEffort: Effort;
   price: Price;
+  contextWindow: number;
 }
 
 // Cheap models from different families, picked for comparing reasoning, caching and token usage.
@@ -28,6 +29,9 @@ export const MODELS: ModelInfo[] = [
     efforts: ["none", "low", "medium", "high", "xhigh", "max"],
     defaultEffort: "low",
     price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+    // Gateway context: 1,050,000. Base price up to 272,000 input tokens; above that
+    // input 0.2, output 0.75, cacheRead 0.02, cacheWrite 0.25.
+    contextWindow: 272_000,
   },
   {
     id: "openai/gpt-6.1-terra",
@@ -36,6 +40,9 @@ export const MODELS: ModelInfo[] = [
     efforts: ["none", "low", "medium", "high", "xhigh", "max"],
     defaultEffort: "low",
     price: { input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25 },
+    // Gateway context: 1,050,000. Base price up to 272,000 input tokens; above that
+    // input 2, output 7.5, cacheRead 0.1, cacheWrite 2.5.
+    contextWindow: 272_000,
   },
   {
     id: "anthropic/claude-haiku-5.5",
@@ -44,6 +51,9 @@ export const MODELS: ModelInfo[] = [
     efforts: ["none", "low", "medium", "high", "xhigh", "max"],
     defaultEffort: "low",
     price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+    // Gateway context: 1,000,000. Base price up to 100,000 input tokens; above that
+    // input 0.5, output 2.5, cacheRead 0.05, cacheWrite 0.625.
+    contextWindow: 100_000,
   },
   {
     id: "anthropic/claude-sonnet-5.5",
@@ -52,6 +62,7 @@ export const MODELS: ModelInfo[] = [
     efforts: ["low", "medium", "high", "xhigh", "max"],
     defaultEffort: "low",
     price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+    contextWindow: 1_000_000,
   },
   {
     id: "alibaba/qwen3.8-flash",
@@ -60,6 +71,7 @@ export const MODELS: ModelInfo[] = [
     efforts: ["low", "medium", "xhigh"],
     defaultEffort: "low",
     price: { input: 0.15, output: 0.47, cacheRead: 0.016, cacheWrite: 0.2 },
+    contextWindow: 991_000,
   },
   {
     id: "zai/glm-5.3-flash",
@@ -68,6 +80,7 @@ export const MODELS: ModelInfo[] = [
     efforts: ["low", "high", "max"],
     defaultEffort: "low",
     price: { input: 0.15, output: 0.5, cacheRead: 0.03 },
+    contextWindow: 1_000_000,
   },
   {
     id: "deepseek/deepseek-v4.1-flash",
@@ -76,6 +89,7 @@ export const MODELS: ModelInfo[] = [
     efforts: ["none", "low", "high", "max"],
     defaultEffort: "low",
     price: { input: 0.3, output: 1.2, cacheRead: 0.006 },
+    contextWindow: 1_048_576,
   },
   {
     id: "moonshotai/kimi-k2.7-code",
@@ -84,6 +98,7 @@ export const MODELS: ModelInfo[] = [
     efforts: ["none", "low", "medium", "high"],
     defaultEffort: "low",
     price: { input: 0.95, output: 4, cacheRead: 0.19 },
+    contextWindow: 256_000,
   },
   {
     id: "minimax/minimax-m3.1-flash",
@@ -92,6 +107,7 @@ export const MODELS: ModelInfo[] = [
     efforts: ["low", "medium", "high", "xhigh", "max"],
     defaultEffort: "low",
     price: { input: 0.15, output: 0.6, cacheRead: 0.015 },
+    contextWindow: 1_000_000,
   },
 ];
 

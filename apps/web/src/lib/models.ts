@@ -11,6 +11,7 @@ export interface ModelInfo {
   efforts: Effort[]
   defaultEffort: Effort
   price: { input: number; output: number; cacheRead: number; cacheWrite?: number }
+  contextWindow: number
 }
 
 export interface TurnUsage {
