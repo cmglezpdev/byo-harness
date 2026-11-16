@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react'
+import type { UIMessage } from 'ai'
+
+// Mirrors apps/server/src/domain. Duplicated on purpose until there's a shared package.
+export type Effort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+export interface ModelInfo {
+  id: string
+  label: string
+  provider: string
+  efforts: Effort[]
+  defaultEffort: Effort
+  price: { input: number; output: number; cacheRead: number; cacheWrite?: number }
+}
+
+export interface TurnUsage {
+  inputTokens: number
+  noCacheTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  outputTokens: number
+  reasoningTokens: number
+  costUsd: number
+}
+
+/** Sent by the server on the assistant message: `start` adds model/effort, `finish` adds usage. */
+export interface ChatMetadata {
+  model?: string
+  effort?: Effort
+  usage?: TurnUsage
+}
+
+export type ChatMessage = UIMessage<ChatMetadata>
+
+export function useModels() {
+  const [models, setModels] = useState<ModelInfo[]>([])
+  const [error, setError] = useState<string>()
+
+  useEffect(() => {
+    fetch('/api/models')
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`GET /api/models: ${res.status}`))))
+      .then(setModels)
+      .catch((e: Error) => setError(e.message))
+  }, [])
+
+  return { models, error }
+}
