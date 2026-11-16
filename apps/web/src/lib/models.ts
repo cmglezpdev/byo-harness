@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { UIMessage } from 'ai'
+import type { FinishReason, UIMessage } from 'ai'
 
 // Mirrors apps/server/src/domain. Duplicated on purpose until there's a shared package.
 export type Effort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -21,13 +21,16 @@ export interface TurnUsage {
   outputTokens: number
   reasoningTokens: number
   costUsd: number
+  costSource: 'gateway' | 'estimated' | 'mixed'
+  steps: number
 }
 
-/** Sent by the server on the assistant message: `start` adds model/effort, `finish` adds usage. */
+/** start adds model/effort, finish-step adds stepUsage, finish adds total usage. */
 export interface ChatMetadata {
   model?: string
   effort?: Effort
   usage?: TurnUsage
+  stepUsage?: { finishReason: FinishReason; usage: TurnUsage }[]
 }
 
 export type ChatMessage = UIMessage<ChatMetadata>

@@ -150,7 +150,9 @@ export default function App() {
                                 }
                                 return null
                               })}
-                              <UsageFooter metadata={message.metadata} models={models} />
+                              {!streaming && (
+                                <UsageFooter metadata={message.metadata} models={models} />
+                              )}
                             </MessageContent>
                           </Message>
                         )}

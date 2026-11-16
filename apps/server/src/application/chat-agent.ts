@@ -14,6 +14,7 @@ export function createChatAgent() {
   return new ToolLoopAgent({
     model: DEFAULT_MODEL.id,
     instructions: "You are a helpful assistant. Answer concisely.",
+    providerOptions: { gateway: { caching: "auto" } },
     callOptionsSchema,
     tools: builtinToolsMap,
     prepareCall: ({ options, ...settings }) => ({
