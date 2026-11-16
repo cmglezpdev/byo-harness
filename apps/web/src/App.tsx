@@ -29,12 +29,16 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
 import { useModels, type ChatMessage } from '@/lib/models'
+import { createLoggingTransport } from '@/lib/event-log'
 import { usePermissionMode } from '@/lib/permissions'
 
 // useChat POSTs to /api/chat by default; Vite proxies /api to the Hono server.
 // No persistence: reloading the page starts a new chat.
+// Module-level so useChat keeps one transport across renders; it also feeds the dev panel's event log.
+const transport = createLoggingTransport<ChatMessage>()
+
 export default function App() {
-  const { messages, sendMessage, status, stop, error } = useChat<ChatMessage>()
+  const { messages, sendMessage, status, stop, error } = useChat<ChatMessage>({ transport })
   const { models, error: modelsError } = useModels()
   const { current, effort, setChoice } = useModelChoice(models)
   const [permissionMode, setPermissionMode] = usePermissionMode()
