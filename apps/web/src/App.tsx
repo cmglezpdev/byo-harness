@@ -1,4 +1,5 @@
 import { useChat } from '@ai-sdk/react'
+import { isToolUIPart } from 'ai'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Streamdown } from 'streamdown'
@@ -6,6 +7,7 @@ import { ModelPicker, useModelChoice } from '@/components/model-picker'
 import { PermissionPicker } from '@/components/permission-picker'
 import { ReasoningBlock } from '@/components/reasoning-block'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { ToolCall } from '@/components/tool-call'
 import { UsageFooter } from '@/components/usage-footer'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import {
@@ -88,7 +90,6 @@ export default function App() {
       </InputGroup>
     </form>
   )
-
   return (
     <main className="mx-auto flex h-dvh max-w-3xl flex-col gap-4 p-4">
       <header className="flex items-center justify-between">
@@ -128,6 +129,9 @@ export default function App() {
                           <Message>
                             <MessageContent>
                               {message.parts.map((part, j) => {
+                                if (isToolUIPart(part)) {
+                                  return <ToolCall key={part.toolCallId} part={part} streaming={streaming} />
+                                }
                                 if (part.type === 'reasoning') {
                                   return (
                                     <ReasoningBlock

@@ -1,6 +1,7 @@
 import { ToolLoopAgent } from "ai";
 import { z } from "zod";
 import { DEFAULT_MODEL, EFFORTS } from "../domain/models.ts";
+import { builtinToolsMap } from "../infrastructure/tools/index.ts";
 
 // Model and effort are chosen per request, so they travel as call options.
 const callOptionsSchema = z.object({
@@ -14,6 +15,7 @@ export function createChatAgent() {
     model: DEFAULT_MODEL.id,
     instructions: "You are a helpful assistant. Answer concisely.",
     callOptionsSchema,
+    tools: builtinToolsMap,
     prepareCall: ({ options, ...settings }) => ({
       ...settings,
       model: options.model,
