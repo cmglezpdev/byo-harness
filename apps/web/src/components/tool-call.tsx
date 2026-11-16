@@ -1,4 +1,5 @@
-import { getToolName, type DynamicToolUIPart, type ToolUIPart } from 'ai'
+import { getToolName, type ChatStatus } from 'ai'
+import { toolState, type ToolPart } from '@/lib/tool-state'
 import { FilePenIcon, FileTextIcon, TerminalIcon, WrenchIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,15 +19,9 @@ import {
   TraceTitle,
 } from '@/components/ui/trace'
 
-type ToolPart = ToolUIPart | DynamicToolUIPart
-
 function formatValue(value: unknown): string {
   if (typeof value === 'string') return value
   return JSON.stringify(value, null, 2) ?? ''
-}
-
-function toolFailed(output: unknown): boolean {
-  return typeof output === 'object' && output !== null && 'isError' in output && output.isError === true
 }
 
 function outputText(output: unknown): string {
@@ -36,44 +31,21 @@ function outputText(output: unknown): string {
   return formatValue(output)
 }
 
-function toolState(part: ToolPart, streaming: boolean) {
-  switch (part.state) {
-    case 'input-streaming':
-    case 'input-available':
-      return streaming ? 'running' : 'interrupted'
-    case 'approval-requested':
-      return 'approval'
-    case 'approval-responded':
-      return part.approval.approved ? (streaming ? 'running' : 'interrupted') : 'denied'
-    case 'output-denied':
-      return 'denied'
-    case 'output-error':
-      return 'error'
-    case 'output-available':
-      if (toolFailed(part.output)) return 'error'
-      return part.preliminary && streaming ? 'running' : 'completed'
-    default: {
-      const exhaustive: never = part
-      return exhaustive
-    }
-  }
-}
-
 const APPROVAL_VERB: Record<string, string> = { bash: 'Run', read_file: 'Read', write_file: 'Write' }
 
 export type ApprovalResponse = { id: string; approved: boolean }
 
 export function ToolCall({
   part,
-  streaming,
+  status,
   onApprovalResponse,
 }: {
   part: ToolPart
-  streaming: boolean
+  status: ChatStatus
   onApprovalResponse?: (response: ApprovalResponse) => void
 }) {
   const name = getToolName(part)
-  const state = toolState(part, streaming)
+  const state = toolState(part, status)
   const input = part.input
   const summary = typeof input === 'object' && input !== null
     ? ('command' in input && typeof input.command === 'string' ? input.command
@@ -84,6 +56,7 @@ export function ToolCall({
       : name === 'write_file' ? FilePenIcon : WrenchIcon
   const label = {
     running: 'Running',
+    approved: 'Approved',
     interrupted: 'Interrupted',
     approval: 'Awaiting approval for',
     denied: 'Denied',
@@ -93,7 +66,7 @@ export function ToolCall({
   const line = (
     <TraceLine status={state === 'running' ? 'running'
       : state === 'error' || state === 'interrupted' ? 'error'
-        : state === 'approval' ? 'pending' : undefined}>
+        : state === 'approval' || state === 'approved' ? 'pending' : undefined}>
       <TraceIcon><Icon /></TraceIcon>
       <TraceTitle title={`${name}: ${summary}`}>{label} {summary}</TraceTitle>
     </TraceLine>

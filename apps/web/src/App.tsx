@@ -161,7 +161,7 @@ export default function App() {
                                     return <ToolCall
                                         key={part.toolCallId}
                                         part={part}
-                                        streaming={streaming}
+                                        status={isLast ? status : 'ready'}
                                         // The automatic resend needs the same body as sendMessage.
                                         onApprovalResponse={(response) =>
                                           addToolApprovalResponse({ ...response, options: { body: requestBody } })
