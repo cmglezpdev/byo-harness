@@ -1,15 +1,17 @@
 import { useChat } from '@ai-sdk/react'
 import { isToolUIPart } from 'ai'
-import { ArrowUpIcon, SquareIcon } from 'lucide-react'
+import { ArrowUpIcon, BracesIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Streamdown } from 'streamdown'
 import { calculateContext, ContextRing } from '@/components/context-ring'
+import { DevPanel, useDevPanel } from '@/components/dev-panel'
 import { ModelPicker, useModelChoice } from '@/components/model-picker'
 import { PermissionPicker } from '@/components/permission-picker'
 import { ReasoningBlock } from '@/components/reasoning-block'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { ToolCall } from '@/components/tool-call'
 import { UsageFooter } from '@/components/usage-footer'
+import { Button } from '@/components/ui/button'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import {
   InputGroup,
@@ -37,6 +39,7 @@ export default function App() {
   const { current, effort, setChoice } = useModelChoice(models)
   const [permissionMode, setPermissionMode] = usePermissionMode()
   const [input, setInput] = useState('')
+  const [devOpen, toggleDev] = useDevPanel()
   const busy = status === 'submitted' || status === 'streaming'
 
   function submit(e?: FormEvent) {
@@ -95,87 +98,101 @@ export default function App() {
     </form>
   )
   return (
-    <main className="mx-auto flex h-dvh max-w-3xl flex-col gap-4 p-4">
-      <header className="flex items-center justify-between">
-        <span className="text-sm font-medium">byo-harness</span>
-        <ThemeToggle />
-      </header>
+    <div className="flex h-dvh">
+      <main className="mx-auto flex h-full w-full min-w-0 max-w-3xl flex-col gap-4 p-4">
+        <header className="flex items-center justify-between">
+          <span className="text-sm font-medium">byo-harness</span>
+          <div className="flex items-center gap-1">
+            <Button
+              variant={devOpen ? 'secondary' : 'ghost'}
+              size="icon-sm"
+              onClick={toggleDev}
+              aria-label="Toggle dev panel"
+              aria-pressed={devOpen}
+            >
+              <BracesIcon />
+            </Button>
+            <ThemeToggle />
+          </div>
+        </header>
 
-      {messages.length === 0 ? (
-        // Empty chat: the composer sits in the middle, like a start page.
-        <section className="flex flex-1 flex-col items-center justify-center gap-6 pb-[10vh]">
-          <h1 className="text-center text-3xl font-semibold tracking-tight">What should we try?</h1>
-          <div className="w-full">{composer}</div>
-          {modelsError && <p className="text-sm text-destructive">{modelsError}</p>}
-        </section>
-      ) : (
-        <>
-          <MessageScrollerProvider autoScroll>
-            <MessageScroller className="flex-1">
-              <MessageScrollerViewport>
-                <MessageScrollerContent className="py-4">
-                  {messages.map((message, i) => {
-                    const isLast = i === messages.length - 1
-                    const streaming = isLast && status === 'streaming'
-                    return (
-                      <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={isLast}>
-                        {message.role === 'user' ? (
-                          <Message align="end">
-                            <MessageContent>
-                              <Bubble align="end" variant="muted">
-                                <BubbleContent className="whitespace-pre-wrap">
-                                  {message.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')}
-                                </BubbleContent>
-                              </Bubble>
-                            </MessageContent>
-                          </Message>
-                        ) : (
-                          <Message>
-                            <MessageContent>
-                              {message.parts.map((part, j) => {
-                                if (isToolUIPart(part)) {
-                                  return <ToolCall key={part.toolCallId} part={part} streaming={streaming} />
-                                }
-                                if (part.type === 'reasoning') {
-                                  return (
-                                    <ReasoningBlock
-                                      key={j}
-                                      text={part.text}
-                                      streaming={streaming && part.state === 'streaming'}
-                                    />
-                                  )
-                                }
-                                if (part.type === 'text') {
-                                  return (
-                                    <Streamdown key={j} isAnimating={streaming && part.state === 'streaming'}>
-                                      {part.text}
-                                    </Streamdown>
-                                  )
-                                }
-                                return null
-                              })}
+        {messages.length === 0 ? (
+          // Empty chat: the composer sits in the middle, like a start page.
+          <section className="flex flex-1 flex-col items-center justify-center gap-6 pb-[10vh]">
+            <h1 className="text-center text-3xl font-semibold tracking-tight">What should we try?</h1>
+            <div className="w-full">{composer}</div>
+            {modelsError && <p className="text-sm text-destructive">{modelsError}</p>}
+          </section>
+        ) : (
+          <>
+            <MessageScrollerProvider autoScroll>
+              <MessageScroller className="flex-1">
+                <MessageScrollerViewport>
+                  <MessageScrollerContent className="py-4">
+                    {messages.map((message, i) => {
+                      const isLast = i === messages.length - 1
+                      const streaming = isLast && status === 'streaming'
+                      return (
+                        <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={isLast}>
+                          {message.role === 'user' ? (
+                            <Message align="end">
+                              <MessageContent>
+                                <Bubble align="end" variant="muted">
+                                  <BubbleContent className="whitespace-pre-wrap">
+                                    {message.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')}
+                                  </BubbleContent>
+                                </Bubble>
+                              </MessageContent>
+                            </Message>
+                          ) : (
+                            <Message>
+                              <MessageContent>
+                                {message.parts.map((part, j) => {
+                                  if (isToolUIPart(part)) {
+                                    return <ToolCall key={part.toolCallId} part={part} streaming={streaming} />
+                                  }
+                                  if (part.type === 'reasoning') {
+                                    return (
+                                      <ReasoningBlock
+                                        key={j}
+                                        text={part.text}
+                                        streaming={streaming && part.state === 'streaming'}
+                                      />
+                                    )
+                                  }
+                                  if (part.type === 'text') {
+                                    return (
+                                      <Streamdown key={j} isAnimating={streaming && part.state === 'streaming'}>
+                                        {part.text}
+                                      </Streamdown>
+                                    )
+                                  }
+                                  return null
+                                })}
 
-                              {!streaming && (
-                                <UsageFooter metadata={message.metadata} models={models} />
-                              )}
-                            </MessageContent>
-                          </Message>
-                        )}
-                      </MessageScrollerItem>
-                    )
-                  })}
-                  {status === 'submitted' && <p className="text-sm text-muted-foreground">Thinking…</p>}
-                  {error && <p className="text-sm text-destructive">{error.message}</p>}
-                  {modelsError && <p className="text-sm text-destructive">{modelsError}</p>}
-                </MessageScrollerContent>
-              </MessageScrollerViewport>
-              <MessageScrollerButton />
-            </MessageScroller>
-          </MessageScrollerProvider>
+                                {!streaming && (
+                                  <UsageFooter metadata={message.metadata} models={models} />
+                                )}
+                              </MessageContent>
+                            </Message>
+                          )}
+                        </MessageScrollerItem>
+                      )
+                    })}
+                    {status === 'submitted' && <p className="text-sm text-muted-foreground">Thinking…</p>}
+                    {error && <p className="text-sm text-destructive">{error.message}</p>}
+                    {modelsError && <p className="text-sm text-destructive">{modelsError}</p>}
+                  </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+              </MessageScroller>
+            </MessageScrollerProvider>
 
-          {composer}
-        </>
-      )}
-    </main>
+            {composer}
+          </>
+        )}
+      </main>
+      {devOpen && <DevPanel messages={messages} status={status} onClose={toggleDev} />}
+    </div>
   )
 }
