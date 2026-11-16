@@ -1,11 +1,13 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from 'ai'
 import { FilePenIcon, FileTextIcon, TerminalIcon, WrenchIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   CodeBlock,
   CodeBlockContent,
   CodeBlockHeader,
   CodeBlockTitle,
 } from '@/components/ui/code-block'
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item'
 import {
   Trace,
   TraceCollapsible,
@@ -57,7 +59,19 @@ function toolState(part: ToolPart, streaming: boolean) {
   }
 }
 
-export function ToolCall({ part, streaming }: { part: ToolPart; streaming: boolean }) {
+const APPROVAL_VERB: Record<string, string> = { bash: 'Run', read_file: 'Read', write_file: 'Write' }
+
+export type ApprovalResponse = { id: string; approved: boolean }
+
+export function ToolCall({
+  part,
+  streaming,
+  onApprovalResponse,
+}: {
+  part: ToolPart
+  streaming: boolean
+  onApprovalResponse?: (response: ApprovalResponse) => void
+}) {
   const name = getToolName(part)
   const state = toolState(part, streaming)
   const input = part.input
@@ -84,6 +98,34 @@ export function ToolCall({ part, streaming }: { part: ToolPart; streaming: boole
       <TraceTitle title={`${name}: ${summary}`}>{label} {summary}</TraceTitle>
     </TraceLine>
   )
+
+  // The stream pauses here; answering resumes it (see sendAutomaticallyWhen in App).
+  if (part.state === 'approval-requested') {
+    const { id } = part.approval
+    return (
+      <Item variant="outline" size="sm" className="flex-nowrap items-start">
+        <ItemMedia variant="icon"><Icon /></ItemMedia>
+        <ItemContent className="min-w-0 gap-2">
+          <ItemTitle className="w-full min-w-0 break-all">
+            {APPROVAL_VERB[name] ?? `Call ${name}`} <code className="font-mono">{summary}</code>?
+          </ItemTitle>
+          {input !== undefined && (
+            <CodeBlock size="sm" className="w-full">
+              <CodeBlockContent wrap className="max-h-48">{formatValue(input)}</CodeBlockContent>
+            </CodeBlock>
+          )}
+        </ItemContent>
+        <ItemActions>
+          <Button size="sm" variant="ghost" onClick={() => onApprovalResponse?.({ id, approved: false })}>
+            Deny
+          </Button>
+          <Button size="sm" onClick={() => onApprovalResponse?.({ id, approved: true })}>
+            Approve
+          </Button>
+        </ItemActions>
+      </Item>
+    )
+  }
 
   if (part.state !== 'output-available' && part.state !== 'output-error') {
     return <Trace>{line}</Trace>

@@ -1,5 +1,5 @@
 import { useChat } from '@ai-sdk/react'
-import { isToolUIPart } from 'ai'
+import { isToolUIPart, lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
 import { ArrowUpIcon, BracesIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Streamdown } from 'streamdown'
@@ -38,10 +38,15 @@ import { usePermissionMode } from '@/lib/permissions'
 const transport = createLoggingTransport<ChatMessage>()
 
 export default function App() {
-  const { messages, sendMessage, status, stop, error } = useChat<ChatMessage>({ transport })
   const { models, error: modelsError } = useModels()
   const { current, effort, setChoice } = useModelChoice(models)
   const [permissionMode, setPermissionMode] = usePermissionMode()
+  const { messages, sendMessage, addToolApprovalResponse, status, stop, error } = useChat<ChatMessage>({
+    transport,
+    // Once every pending approval in the last message is answered, resend so the agent continues.
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+  })
+  const requestBody = current && effort ? { model: current.id, effort, permissionMode } : undefined
   const [input, setInput] = useState('')
   const [devOpen, toggleDev] = useDevPanel()
   const busy = status === 'submitted' || status === 'streaming'
@@ -49,9 +54,9 @@ export default function App() {
   function submit(e?: FormEvent) {
     e?.preventDefault()
     const text = input.trim()
-    if (!text || busy || !current || !effort) return
+    if (!text || busy || !requestBody) return
     // Sent per request, so you can switch model mid-conversation.
-    sendMessage({ text }, { body: { model: current.id, effort, permissionMode } })
+    sendMessage({ text }, { body: requestBody })
     setInput('')
   }
 
@@ -153,7 +158,15 @@ export default function App() {
                               <MessageContent>
                                 {message.parts.map((part, j) => {
                                   if (isToolUIPart(part)) {
-                                    return <ToolCall key={part.toolCallId} part={part} streaming={streaming} />
+                                    return <ToolCall
+                                        key={part.toolCallId}
+                                        part={part}
+                                        streaming={streaming}
+                                        // The automatic resend needs the same body as sendMessage.
+                                        onApprovalResponse={(response) =>
+                                          addToolApprovalResponse({ ...response, options: { body: requestBody } })
+                                        }
+                                      />
                                   }
                                   if (part.type === 'reasoning') {
                                     return (
