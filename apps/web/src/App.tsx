@@ -1,15 +1,13 @@
 import { useChat } from '@ai-sdk/react'
-import { isToolUIPart, lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
+import { lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
 import { ArrowUpIcon, BracesIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Streamdown } from 'streamdown'
+import { AssistantResponse } from '@/components/assistant-response'
 import { calculateContext, ContextRing } from '@/components/context-ring'
 import { DevPanel, useDevPanel } from '@/components/dev-panel'
 import { ModelPicker, useModelChoice } from '@/components/model-picker'
 import { PermissionPicker } from '@/components/permission-picker'
-import { ReasoningBlock } from '@/components/reasoning-block'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { ToolCall } from '@/components/tool-call'
 import { UsageFooter } from '@/components/usage-footer'
 import { Button } from '@/components/ui/button'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
@@ -156,36 +154,13 @@ export default function App() {
                           ) : (
                             <Message>
                               <MessageContent>
-                                {message.parts.map((part, j) => {
-                                  if (isToolUIPart(part)) {
-                                    return <ToolCall
-                                        key={part.toolCallId}
-                                        part={part}
-                                        status={isLast ? status : 'ready'}
-                                        // The automatic resend needs the same body as sendMessage.
-                                        onApprovalResponse={(response) =>
-                                          addToolApprovalResponse({ ...response, options: { body: requestBody } })
-                                        }
-                                      />
+                                <AssistantResponse
+                                  message={message}
+                                  status={isLast ? status : 'ready'}
+                                  onApprovalResponse={(response) =>
+                                    addToolApprovalResponse({ ...response, options: { body: requestBody } })
                                   }
-                                  if (part.type === 'reasoning') {
-                                    return (
-                                      <ReasoningBlock
-                                        key={j}
-                                        text={part.text}
-                                        streaming={streaming && part.state === 'streaming'}
-                                      />
-                                    )
-                                  }
-                                  if (part.type === 'text') {
-                                    return (
-                                      <Streamdown key={j} isAnimating={streaming && part.state === 'streaming'}>
-                                        {part.text}
-                                      </Streamdown>
-                                    )
-                                  }
-                                  return null
-                                })}
+                                />
 
                                 {!streaming && (
                                   <UsageFooter metadata={message.metadata} models={models} />
