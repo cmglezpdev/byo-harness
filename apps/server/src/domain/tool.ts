@@ -11,7 +11,7 @@ export interface Tool<Schema extends z.ZodType = z.ZodType> {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: Schema;
-  /** Read-only tools never change anything, so "auto" mode runs them without asking. */
+  /** Read-only tools never change anything, so "read-only" mode runs them without asking. */
   readonly readOnly: boolean;
   execute(input: z.infer<Schema>): Promise<ToolResult>;
 }

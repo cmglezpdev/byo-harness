@@ -23,7 +23,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
       const parsed = chatRequestSchema.safeParse(await c.req.json());
       if (!parsed.success) return c.json({ error: parsed.error.message }, 400);
 
-      const { messages, effort } = parsed.data;
+      const { messages, effort, permissionMode } = parsed.data;
       const model = findModel(parsed.data.model);
       if (!model) return c.json({ error: `Unknown model: ${parsed.data.model}` }, 400);
       if (!model.efforts.includes(effort)) {
@@ -35,7 +35,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
       return createAgentUIStreamResponse({
         agent,
         uiMessages: messages,
-        options: { model: model.id, effort },
+        options: { model: model.id, effort, permissionMode },
         abortSignal: c.req.raw.signal,
         // Attached to the assistant message: which model answered, and what the turn cost.
         messageMetadata: ({ part }) => {
