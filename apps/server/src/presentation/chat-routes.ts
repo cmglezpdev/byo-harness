@@ -2,7 +2,7 @@ import { createAgentUIStreamResponse, createIdGenerator, type FinishReason, type
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ChatAgent } from "../application/chat-agent.ts";
-import { applyChatAction, chatActionSchema } from "../application/chat-turn.ts";
+import { applyChatAction, chatActionSchema, chatTitle } from "../application/chat-turn.ts";
 import type { ChatRepository } from "../domain/chat.ts";
 import { EFFORTS, findModel, MODELS } from "../domain/models.ts";
 import { PERMISSION_MODES } from "../domain/permissions.ts";
@@ -27,6 +27,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
 ) {
   return new Hono()
     .get("/models", (c) => c.json(MODELS))
+    .get("/chats", async (c) => c.json(await chats.listChats()))
     .get("/chats/:chatId/messages", async (c) => {
       const chatId = c.req.param("chatId");
       if (!(await chats.getChat(chatId))) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
@@ -49,6 +50,9 @@ export function chatRoutes<TOOLS extends ToolSet>(
 
       const turn = applyChatAction(chat ? await chats.loadMessages(chatId) : [], action);
       if (!turn.ok) return c.json({ error: turn.error }, turn.status);
+      if (!chat && action.type === "user-message") {
+        await chats.createChat({ id: chatId, title: chatTitle(action.message.parts) });
+      }
       // Saved before the model runs, so a failed or aborted stream doesn't lose what the user did.
       await chats.saveMessages(chatId, [turn.changed]);
 

@@ -183,4 +183,6 @@ test('a paused approval is stored, answered by id, and the same assistant messag
 
   assert.equal((await post(answer)).status, 409, 'an approval can be answered once');
   assert.equal((await routes.request('/chats/missing/messages')).status, 404);
+  const [listed] = (await (await routes.request('/chats')).json()) as { id: string; title: string }[];
+  assert.deepEqual([listed?.id, listed?.title], ['chat', 'Look it up'], 'titled after its first message');
 });

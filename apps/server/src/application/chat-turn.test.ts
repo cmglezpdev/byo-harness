@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { UIMessage } from "ai";
-import { applyChatAction, chatActionSchema, type ChatAction } from "./chat-turn.ts";
+import { applyChatAction, chatActionSchema, chatTitle, type ChatAction } from "./chat-turn.ts";
 
 const user: UIMessage = { id: "u1", role: "user", parts: [{ type: "text", text: "run both" }] };
 const waiting: UIMessage = {
@@ -70,4 +70,11 @@ test("the schema keeps only text parts and drops fields the client adds", () => 
     chatActionSchema.safeParse({ type: "user-message", message: { id: "u1", parts: [{ type: "tool-bash" }] } }).success,
     false,
   );
+});
+
+test("a chat title is the first message on one line, cut at 60 characters", () => {
+  assert.equal(chatTitle([{ text: "  fix the\n\nbuild  " }]), "fix the build");
+  const long = chatTitle([{ text: "x".repeat(80) }]);
+  assert.equal(long.length, 60);
+  assert.ok(long.endsWith("…"));
 });
