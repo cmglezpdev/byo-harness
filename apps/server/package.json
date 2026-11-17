@@ -6,16 +6,23 @@
     "dev": "tsx watch --env-file=../../.env src/index.ts",
     "dev:debug": "tsx watch --inspect=127.0.0.1:9229 --env-file=../../.env src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test src/domain/usage.test.ts src/presentation/chat-routes.test.ts"
+    "test": "node --import tsx --test src/domain/usage.test.ts src/application/chat-turn.test.ts src/presentation/chat-routes.test.ts src/infrastructure/db/chat-repository.test.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.8",
     "ai": "^7.0.173",
+    "better-sqlite3": "13.2.0",
+    "drizzle-orm": "0.45.4",
     "hono": "^4.13.18",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.2",
+    "drizzle-kit": "0.31.11",
     "tsx": "^4.23.15",
     "typescript": "~7.0.2"
   }

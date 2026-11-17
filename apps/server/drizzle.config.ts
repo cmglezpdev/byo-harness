@@ -1,0 +1,9 @@
+import { defineConfig } from "drizzle-kit";
+
+// Used by the db:* scripts only; the server reads its database path from src/infrastructure/config.ts.
+export default defineConfig({
+  dialect: "sqlite",
+  schema: "./src/infrastructure/db/schema.ts",
+  out: "./drizzle",
+  dbCredentials: { url: process.env.DATABASE_PATH ?? "data/byo.sqlite" },
+});
