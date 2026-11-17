@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react'
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
-import { ArrowUpIcon, BracesIcon, SquareIcon } from 'lucide-react'
+import { ArrowUpIcon, BracesIcon, SquarePenIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { AssistantResponse } from '@/components/assistant-response'
 import { calculateContext, ContextRing } from '@/components/context-ring'
@@ -26,12 +26,12 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
+import { useChatHistory, useChatSession } from '@/lib/chat-session'
 import { useModels, type ChatMessage } from '@/lib/models'
 import { createLoggingTransport } from '@/lib/event-log'
 import { usePermissionMode } from '@/lib/permissions'
 
 // useChat POSTs to /api/chat by default; Vite proxies /api to the Hono server.
-// No persistence: reloading the page starts a new chat.
 // Module-level so useChat keeps one transport across renders; it also feeds the dev panel's event log.
 const transport = createLoggingTransport<ChatMessage>()
 
@@ -39,7 +39,10 @@ export default function App() {
   const { models, error: modelsError } = useModels()
   const { current, effort, setChoice } = useModelChoice(models)
   const [permissionMode, setPermissionMode] = usePermissionMode()
-  const { messages, sendMessage, addToolApprovalResponse, status, stop, error } = useChat<ChatMessage>({
+  const session = useChatSession()
+  // A new id makes useChat start a fresh Chat (and stop the old one's stream).
+  const { messages, setMessages, sendMessage, addToolApprovalResponse, status, stop, error } = useChat<ChatMessage>({
+    id: session.id,
     transport,
     // Once every pending approval in the last message is answered, resend so the agent continues.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
@@ -47,12 +50,14 @@ export default function App() {
   const requestBody = current && effort ? { model: current.id, effort, permissionMode } : undefined
   const [input, setInput] = useState('')
   const [devOpen, toggleDev] = useDevPanel()
+  const history = useChatHistory(session.savedId, setMessages)
   const busy = status === 'submitted' || status === 'streaming'
 
   function submit(e?: FormEvent) {
     e?.preventDefault()
     const text = input.trim()
-    if (!text || busy || !requestBody) return
+    if (!text || busy || history.loading || !requestBody) return
+    session.persist()
     // Sent per request, so you can switch model mid-conversation.
     sendMessage({ text }, { body: requestBody })
     setInput('')
@@ -94,7 +99,7 @@ export default function App() {
               size="icon-sm"
               variant="default"
               type="submit"
-              disabled={!input.trim() || !current}
+              disabled={!input.trim() || !current || history.loading}
               aria-label="Send"
             >
               <ArrowUpIcon />
@@ -110,6 +115,9 @@ export default function App() {
         <header className="flex items-center justify-between">
           <span className="text-sm font-medium">byo-harness</span>
           <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon-sm" onClick={session.startNew} aria-label="New chat">
+              <SquarePenIcon />
+            </Button>
             <Button
               variant={devOpen ? 'secondary' : 'ghost'}
               size="icon-sm"
@@ -123,12 +131,15 @@ export default function App() {
           </div>
         </header>
 
-        {messages.length === 0 ? (
+        {history.loading ? (
+          <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Loading chat…</p>
+        ) : messages.length === 0 ? (
           // Empty chat: the composer sits in the middle, like a start page.
           <section className="flex flex-1 flex-col items-center justify-center gap-6 pb-[10vh]">
             <h1 className="text-center text-3xl font-semibold tracking-tight">What should we try?</h1>
             <div className="w-full">{composer}</div>
             {modelsError && <p className="text-sm text-destructive">{modelsError}</p>}
+            {history.error && <p className="text-sm text-destructive">{history.error}</p>}
           </section>
         ) : (
           <>

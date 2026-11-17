@@ -1,5 +1,6 @@
 import { DefaultChatTransport, type UIMessage } from 'ai'
 import { useSyncExternalStore } from 'react'
+import { toChatAction } from './chat-request.ts'
 
 // An in-memory log of the chat traffic: each request useChat sends and each SSE chunk the server
 // streams back. Nothing is saved, so a reload clears it.
@@ -98,7 +99,14 @@ const loggingFetch: typeof fetch = async (input, init) => {
   return res
 }
 
-// Same as the default transport (POST /api/chat), but every request and chunk goes into the log.
+// POST /api/chat with the chat id and only what changed (see chat-request.ts), not the whole history.
+// Every request and chunk also goes into the dev panel's log.
 export function createLoggingTransport<M extends UIMessage>() {
-  return new DefaultChatTransport<M>({ fetch: loggingFetch })
+  return new DefaultChatTransport<M>({
+    fetch: loggingFetch,
+    // `body` is what sendMessage / addToolApprovalResponse passed: model, effort, permission mode.
+    prepareSendMessagesRequest: ({ id, messages, body, trigger }) => ({
+      body: { ...body, chatId: id, ...toChatAction(messages, trigger) },
+    }),
+  })
 }
