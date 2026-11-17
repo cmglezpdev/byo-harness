@@ -1,4 +1,4 @@
-import { CheckIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
+import { BrainIcon, CheckIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Effort, ModelInfo } from '@/lib/models'
@@ -152,8 +152,11 @@ export function ModelPicker({
 
           {/* Reasoning effort of the selected model */}
           <div className="flex w-44 shrink-0 flex-col">
-            <div className="flex items-baseline justify-between gap-2 border-b px-3 py-2.5 text-sm">
-              <span className="text-muted-foreground">Reasoning</span>
+            <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5 text-sm">
+              <span title="Reasoning" className="text-muted-foreground">
+                <BrainIcon aria-hidden="true" className="size-4" />
+                <span className="sr-only">Reasoning</span>
+              </span>
               <span className="truncate text-xs text-muted-foreground">{current.label}</span>
             </div>
             <ul className="flex-1 overflow-y-auto p-1.5" role="listbox" aria-label="Reasoning effort">

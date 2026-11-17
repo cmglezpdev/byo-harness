@@ -1,4 +1,4 @@
-import { ChartNoAxesColumnIncreasingIcon } from 'lucide-react'
+import { BrainIcon, ChartNoAxesColumnIncreasingIcon } from 'lucide-react'
 import { EFFORT_LABELS } from '@/components/model-picker'
 import { Button } from '@/components/ui/button'
 import { MessageFooter } from '@/components/ui/message'
@@ -34,8 +34,12 @@ export function UsageFooter({ metadata, models }: { metadata?: ChatMetadata; mod
         <PopoverContent align="start" side="top" sideOffset={8} className="max-h-[80dvh] w-80 max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto p-4 font-normal tabular-nums">
           <div>
             <PopoverTitle>{label}</PopoverTitle>
-            <PopoverDescription>
-              Reasoning: {metadata.effort ? EFFORT_LABELS[metadata.effort] : 'Unavailable'}
+            <PopoverDescription className="flex items-center gap-1">
+              <span title="Reasoning">
+                <BrainIcon aria-hidden="true" className="size-4" />
+                <span className="sr-only">Reasoning:</span>
+              </span>
+              {metadata.effort ? EFFORT_LABELS[metadata.effort] : 'Unavailable'}
             </PopoverDescription>
           </div>
           {u ? <>
@@ -53,7 +57,10 @@ export function UsageFooter({ metadata, models }: { metadata?: ChatMetadata; mod
             </div>
             <dl className="space-y-1.5">
               <div className="flex justify-between font-medium"><dt>Output tokens</dt><dd>{n(u.outputTokens)}</dd></div>
-              <div className="flex justify-between pl-3 text-xs text-muted-foreground"><dt>Reasoning</dt><dd>{n(u.reasoningTokens)}</dd></div>
+              <div className="flex justify-between pl-3 text-xs text-muted-foreground">
+                <dt title="Reasoning"><BrainIcon aria-hidden="true" className="size-3" /><span className="sr-only">Reasoning</span></dt>
+                <dd>{n(u.reasoningTokens)}</dd>
+              </div>
               <div className="flex justify-between border-t pt-2 font-medium" title="Input + output across all calls in this turn. This is consumption, not context size.">
                 <dt>Total tokens</dt><dd>{n(u.inputTokens + u.outputTokens)}</dd>
               </div>
@@ -103,7 +110,7 @@ export function UsageFooter({ metadata, models }: { metadata?: ChatMetadata; mod
                           <dd className="mt-2 border-l pl-3">
                             <dl className="text-[11px]">
                               <div className="flex justify-between gap-3">
-                                <dt className="text-muted-foreground">Reasoning</dt><dd>{n(step.reasoningTokens)}</dd>
+                                <dt title="Reasoning" className="text-muted-foreground"><BrainIcon aria-hidden="true" className="size-3" /><span className="sr-only">Reasoning</span></dt><dd>{n(step.reasoningTokens)}</dd>
                               </div>
                             </dl>
                           </dd>

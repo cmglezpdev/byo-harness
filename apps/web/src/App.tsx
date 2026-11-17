@@ -1,6 +1,6 @@
 import { useChat } from '@ai-sdk/react'
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
-import { ArrowUpIcon, BracesIcon, PanelLeftIcon, SquarePenIcon, SquareIcon } from 'lucide-react'
+import { ArrowUpIcon, BracesIcon, BrainIcon, PanelLeftIcon, SquarePenIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { AssistantResponse } from '@/components/assistant-response'
 import { ChatSidebar, useChatSidebar } from '@/components/chat-sidebar'
@@ -171,7 +171,7 @@ export default function App() {
             <MessageScrollerProvider autoScroll>
               <MessageScroller className="flex-1">
                 <MessageScrollerViewport>
-                  <MessageScrollerContent className="py-4">
+                  <MessageScrollerContent className="py-4 pr-4">
                     {messages.map((message, i) => {
                       const isLast = i === messages.length - 1
                       const streaming = isLast && status === 'streaming'
@@ -207,7 +207,12 @@ export default function App() {
                         </MessageScrollerItem>
                       )
                     })}
-                    {status === 'submitted' && <p className="text-sm text-muted-foreground">Thinking…</p>}
+                    {status === 'submitted' && (
+                      <p role="status" title="Thinking…" className="text-sm text-muted-foreground">
+                        <BrainIcon aria-hidden="true" className="size-4" />
+                        <span className="sr-only">Thinking…</span>
+                      </p>
+                    )}
                     {error && <p className="text-sm text-destructive">{error.message}</p>}
                     {modelsError && <p className="text-sm text-destructive">{modelsError}</p>}
                   </MessageScrollerContent>
