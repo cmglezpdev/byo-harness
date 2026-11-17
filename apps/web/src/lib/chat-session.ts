@@ -22,8 +22,15 @@ export function useChatSession() {
       setCreatedId(draftId)
       void setChatId(draftId)
     },
+    /** Opens a saved chat; its history is fetched again even if this tab created it. */
+    open(id: string) {
+      if (id === chatId) return
+      setCreatedId(null)
+      void setChatId(id)
+    },
     startNew() {
       setDraftId(generateId())
+      setCreatedId(null)
       void setChatId(null)
     },
   }

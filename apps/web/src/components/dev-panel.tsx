@@ -1,28 +1,9 @@
 import { Trash2Icon, XIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useRef, type CSSProperties, type PointerEvent } from 'react'
 import { JsonSection } from '@/components/json-section'
 import { Button } from '@/components/ui/button'
 import { clearEvents, useEventLog } from '@/lib/event-log'
-
-function readStored<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key)
-    return raw === null ? fallback : (JSON.parse(raw) as T)
-  } catch {
-    return fallback
-  }
-}
-
-// Dev mode, panel width and split are per-browser preferences, so localStorage is enough.
-function useStored<T>(key: string, fallback: T) {
-  const [value, setValue] = useState(() => readStored(key, fallback))
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value))
-    } catch {}
-  }, [key, value])
-  return [value, setValue] as const
-}
+import { drag, MIN_CHAT_WIDTH, useStored } from '@/lib/panel'
 
 export function useDevPanel() {
   const [open, setOpen] = useStored('devPanel.open', false)
@@ -30,23 +11,6 @@ export function useDevPanel() {
 }
 
 const MIN_WIDTH = 280
-const MIN_CHAT_WIDTH = 320
-
-// Follows the pointer until release. Text selection is off meanwhile so the drag doesn't highlight the page.
-function drag(e: PointerEvent, cursor: string, onMove: (ev: globalThis.PointerEvent) => void) {
-  if ((e.target as HTMLElement).closest('button, input')) return
-  e.preventDefault()
-  const body = document.body.style
-  body.userSelect = 'none'
-  body.cursor = cursor
-  const up = () => {
-    window.removeEventListener('pointermove', onMove)
-    body.userSelect = ''
-    body.cursor = ''
-  }
-  window.addEventListener('pointermove', onMove)
-  window.addEventListener('pointerup', up, { once: true })
-}
 
 type Props = {
   messages: unknown[]

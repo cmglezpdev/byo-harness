@@ -1,8 +1,9 @@
 import { useChat } from '@ai-sdk/react'
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
-import { ArrowUpIcon, BracesIcon, SquarePenIcon, SquareIcon } from 'lucide-react'
+import { ArrowUpIcon, BracesIcon, PanelLeftIcon, SquarePenIcon, SquareIcon } from 'lucide-react'
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { AssistantResponse } from '@/components/assistant-response'
+import { ChatSidebar, useChatSidebar } from '@/components/chat-sidebar'
 import { calculateContext, ContextRing } from '@/components/context-ring'
 import { DevPanel, useDevPanel } from '@/components/dev-panel'
 import { ModelPicker, useModelChoice } from '@/components/model-picker'
@@ -26,6 +27,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller'
+import { useChatList } from '@/lib/chat-list'
 import { useChatHistory, useChatSession } from '@/lib/chat-session'
 import { useModels, type ChatMessage } from '@/lib/models'
 import { createLoggingTransport } from '@/lib/event-log'
@@ -40,12 +42,16 @@ export default function App() {
   const { current, effort, setChoice } = useModelChoice(models)
   const [permissionMode, setPermissionMode] = usePermissionMode()
   const session = useChatSession()
+  const chatList = useChatList()
+  const [sidebarOpen, toggleSidebar] = useChatSidebar()
   // A new id makes useChat start a fresh Chat (and stop the old one's stream).
   const { messages, setMessages, sendMessage, addToolApprovalResponse, status, stop, error } = useChat<ChatMessage>({
     id: session.id,
     transport,
     // Once every pending approval in the last message is answered, resend so the agent continues.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    // The server saved the turn by now: a new chat shows up, an active one moves to the top.
+    onFinish: () => void chatList.refresh(),
   })
   const requestBody = current && effort ? { model: current.id, effort, permissionMode } : undefined
   const [input, setInput] = useState('')
@@ -111,13 +117,32 @@ export default function App() {
   )
   return (
     <div className="flex h-dvh">
+      {sidebarOpen && (
+        <ChatSidebar
+          chats={chatList.chats}
+          activeId={session.id}
+          error={chatList.error}
+          onSelect={session.open}
+          onNew={session.startNew}
+          onClose={toggleSidebar}
+        />
+      )}
       <main className="mx-auto flex h-full w-full min-w-0 max-w-3xl flex-col gap-4 p-4">
         <header className="flex items-center justify-between">
-          <span className="text-sm font-medium">byo-harness</span>
           <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon-sm" onClick={session.startNew} aria-label="New chat">
-              <SquarePenIcon />
-            </Button>
+            {!sidebarOpen && (
+              <Button variant="ghost" size="icon-sm" onClick={toggleSidebar} aria-label="Show chat list">
+                <PanelLeftIcon />
+              </Button>
+            )}
+            <span className="text-sm font-medium">byo-harness</span>
+          </div>
+          <div className="flex items-center gap-1">
+            {!sidebarOpen && (
+              <Button variant="ghost" size="icon-sm" onClick={session.startNew} aria-label="New chat">
+                <SquarePenIcon />
+              </Button>
+            )}
             <Button
               variant={devOpen ? 'secondary' : 'ghost'}
               size="icon-sm"
