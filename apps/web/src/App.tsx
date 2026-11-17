@@ -50,6 +50,9 @@ export default function App() {
     transport,
     // Once every pending approval in the last message is answered, resend so the agent continues.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+    onData: (part) => {
+      if (part.type === 'data-chat-title') void chatList.refresh()
+    },
     // The server saved the turn by now: a new chat shows up, an active one moves to the top.
     onFinish: () => void chatList.refresh(),
   })

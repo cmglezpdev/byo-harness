@@ -9,6 +9,123 @@ import { createChatRepository } from '../infrastructure/db/chat-repository.ts';
 import { openDatabase } from '../infrastructure/db/client.ts';
 import { chatRoutes } from './chat-routes.ts';
 
+const keepMessageTitle = async ({ message }: { message: string }) => message;
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function titleTestAgent(answerReady: Promise<void>) {
+  return new ToolLoopAgent({
+    model: new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream({
+          async start(controller) {
+            controller.enqueue({ type: 'stream-start', warnings: [] });
+            controller.enqueue({ type: 'text-start', id: 'answer' });
+            controller.enqueue({ type: 'text-delta', id: 'answer', delta: 'Hello' });
+            await answerReady;
+            controller.enqueue({ type: 'text-end', id: 'answer' });
+            controller.enqueue({
+              type: 'finish', finishReason: { unified: 'stop', raw: 'stop' },
+              usage: {
+                inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+                outputTokens: { total: 5, text: 5, reasoning: 0 },
+              },
+            });
+            controller.close();
+          },
+        }),
+      }),
+    }),
+    callOptionsSchema: z.object({ model: z.string(), effort: z.enum(EFFORTS) }),
+  });
+}
+
+const titleRequest = (messageId = 'user') => ({
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    chatId: 'chat', type: 'user-message', message: { id: messageId, parts: [{ type: 'text', text: 'Hi there' }] },
+    model: DEFAULT_MODEL.id, effort: DEFAULT_MODEL.defaultEffort, permissionMode: PERMISSION_MODES[0],
+  }),
+});
+
+for (const titleFirst of [true, false]) {
+  test(`title is persisted and delivered when ${titleFirst ? 'title' : 'answer'} finishes first`, { timeout: 3000 }, async () => {
+    const answer = deferred<void>();
+    const title = deferred<string>();
+    const chats = createChatRepository(openDatabase(':memory:'));
+    let titleCalls = 0;
+    const routes = chatRoutes(titleTestAgent(answer.promise), chats, async ({ message }) => {
+      titleCalls++;
+      assert.equal(message, 'Hi there');
+      return title.promise;
+    });
+    const response = await routes.request('/chat', titleRequest());
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let received = '';
+    const readUntil = async (marker: string) => {
+      while (!received.includes(marker)) {
+        const next = await reader.read();
+        assert.equal(next.done, false, `stream closed before ${marker}`);
+        received += decoder.decode(next.value, { stream: true });
+      }
+    };
+    // Real tokens arrive while both the answer and title are still pending.
+    await readUntil('"delta":"Hello"');
+    assert.equal((await chats.getChat('chat'))?.title, 'Hi there');
+    assert.ok(!received.includes('data-chat-title'));
+    if (titleFirst) {
+      title.resolve('Friendly greeting');
+      await readUntil('data-chat-title');
+      assert.ok(!received.includes('"type":"finish"'));
+      answer.resolve();
+    } else {
+      answer.resolve();
+      await readUntil('"type":"finish"');
+      assert.ok(!received.includes('data-chat-title'));
+      title.resolve('Friendly greeting');
+      await readUntil('data-chat-title');
+    }
+    assert.equal((await chats.getChat('chat'))?.title, 'Friendly greeting', 'saved before notification');
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      received += decoder.decode(next.value, { stream: true });
+    }
+    assert.ok(received.includes('"data":{"chatId":"chat","title":"Friendly greeting"},"transient":true'));
+    const history = await chats.loadMessages('chat');
+    assert.equal(history.length, 2);
+    assert.ok(history[1]?.parts.some((part) => part.type === 'text' && part.text === 'Hello'));
+    assert.ok(history.every((message) => message.parts.every((part) => part.type !== 'data-chat-title')));
+    const nextTurn = await routes.request('/chat', titleRequest('user-2'));
+    assert.ok(!(await nextTurn.text()).includes('data-chat-title'));
+    assert.equal(titleCalls, 1, 'later messages do not regenerate the title');
+  });
+}
+
+for (const failure of ['generation', 'persistence']) {
+  test(`title ${failure} failure keeps the provisional title and assistant response`, async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const chats = createChatRepository(openDatabase(':memory:'));
+    if (failure === 'persistence') t.mock.method(chats, 'renameChat', async () => { throw new Error('DB unavailable'); });
+    const routes = chatRoutes(titleTestAgent(Promise.resolve()), chats, async () => {
+      if (failure === 'generation') throw new Error('Provider unavailable');
+      return 'Friendly greeting';
+    });
+    const response = await routes.request('/chat', titleRequest());
+    const stream = await response.text();
+    assert.ok(stream.includes('"delta":"Hello"'));
+    assert.ok(!stream.includes('data-chat-title'));
+    assert.ok(!stream.includes('"type":"error"'));
+    assert.equal((await chats.getChat('chat'))?.title, 'Hi there');
+    assert.equal((await chats.loadMessages('chat')).length, 2);
+  });
+}
+
 test('chat stream delivers model, effort and Gateway cost to the message', async () => {
   const agent = new ToolLoopAgent({
     model: new MockLanguageModelV4({
@@ -34,7 +151,7 @@ test('chat stream delivers model, effort and Gateway cost to the message', async
     }),
     callOptionsSchema: z.object({ model: z.string(), effort: z.enum(EFFORTS) }),
   });
-  const response = await chatRoutes(agent, createChatRepository(openDatabase(':memory:'))).request('/chat', {
+  const response = await chatRoutes(agent, createChatRepository(openDatabase(':memory:')), keepMessageTitle).request('/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chatId: 'chat', type: 'user-message', message: { id: 'user', parts: [{ type: 'text', text: 'Hi' }] },
@@ -85,7 +202,7 @@ test('tool round trips sum independent call costs while token totals are not sum
     tools: { lookup: { inputSchema: z.object({}), execute: async () => 'A result' } },
     callOptionsSchema: z.object({ model: z.string(), effort: z.enum(EFFORTS) }),
   });
-  const response = await chatRoutes(agent, createChatRepository(openDatabase(':memory:'))).request('/chat', {
+  const response = await chatRoutes(agent, createChatRepository(openDatabase(':memory:')), keepMessageTitle).request('/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chatId: 'chat', type: 'user-message', message: { id: 'user', parts: [{ type: 'text', text: 'Look it up' }] },
@@ -154,7 +271,7 @@ test('a paused approval is stored, answered by id, and the same assistant messag
     toolApproval: { lookup: 'user-approval' },
     callOptionsSchema: z.object({ model: z.string(), effort: z.enum(EFFORTS) }),
   });
-  const routes = chatRoutes(agent, createChatRepository(openDatabase(':memory:')));
+  const routes = chatRoutes(agent, createChatRepository(openDatabase(':memory:')), keepMessageTitle);
   const settings = { chatId: 'chat', model: DEFAULT_MODEL.id, effort: DEFAULT_MODEL.defaultEffort, permissionMode: PERMISSION_MODES[0] };
   const post = (body: object) => routes.request('/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...settings, ...body }),

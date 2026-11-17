@@ -34,7 +34,11 @@ export interface ChatMetadata {
   stepUsage?: { finishReason: FinishReason; usage: TurnUsage }[]
 }
 
-export type ChatMessage = UIMessage<ChatMetadata>
+export type ChatData = {
+  'chat-title': { chatId: string; title: string }
+}
+
+export type ChatMessage = UIMessage<ChatMetadata, ChatData>
 
 export function useModels() {
   const [models, setModels] = useState<ModelInfo[]>([])

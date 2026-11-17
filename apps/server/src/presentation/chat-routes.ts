@@ -1,7 +1,8 @@
-import { createAgentUIStreamResponse, createIdGenerator, type FinishReason, type ToolLoopAgent, type ToolSet } from "ai";
+import { createAgentUIStream, createUIMessageStream, createUIMessageStreamResponse, createIdGenerator, type FinishReason, type ToolLoopAgent, type ToolSet } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ChatAgent } from "../application/chat-agent.ts";
+import type { generateChatTitle } from "../application/chat-title.ts";
 import { applyChatAction, chatActionSchema, chatTitle } from "../application/chat-turn.ts";
 import type { ChatRepository } from "../domain/chat.ts";
 import { EFFORTS, findModel, MODELS } from "../domain/models.ts";
@@ -24,6 +25,7 @@ const generateMessageId = createIdGenerator({ prefix: "msg", size: 16 });
 export function chatRoutes<TOOLS extends ToolSet>(
   agent: ToolLoopAgent<Parameters<ChatAgent["stream"]>[0]["options"], TOOLS>,
   chats: ChatRepository,
+  generateTitle: typeof generateChatTitle,
 ) {
   return new Hono()
     .get("/models", (c) => c.json(MODELS))
@@ -57,40 +59,60 @@ export function chatRoutes<TOOLS extends ToolSet>(
       await chats.saveMessages(chatId, [turn.changed]);
 
       const steps: { finishReason: FinishReason; usage: TurnUsage }[] = [];
-      return createAgentUIStreamResponse({
-        agent,
-        uiMessages: turn.messages,
-        options: { model: model.id, effort, permissionMode },
-        abortSignal: c.req.raw.signal,
-        generateMessageId,
-        // Attached to the assistant message: which model answered, and what the turn cost.
-        messageMetadata: ({ part }) => {
-          if (part.type === "start") return { model: model.id, effort };
-          if (part.type === "finish-step") {
-            steps.push({
-              finishReason: part.finishReason,
-              usage: summarizeUsage(part.usage, model.price, part.providerMetadata),
-            });
-            // useChat consumes finish-step without storing it in message.parts.
-            return { stepUsage: [...steps] };
-          }
-          if (part.type === "finish") {
-            return { usage: summarizeTurnUsage(part.totalUsage, model.price, steps.map((step) => step.usage)) };
-          }
-          return undefined;
-        },
-        // Local app: show the real error in the UI instead of the generic "An error occurred."
+      const stream = createUIMessageStream({
         onError: (error) => (error instanceof Error ? error.message : String(error)),
-        // Runs once per request, also when the stream pauses for approvals or is stopped. After an
-        // approval, responseMessage is the same assistant message continued, so this updates it in place.
-        onEnd: async ({ responseMessage }) => {
-          if (responseMessage.parts.length === 0) return;
-          try {
-            await chats.saveMessages(chatId, [responseMessage]);
-          } catch (error) {
-            console.error(`Couldn't save the response of chat ${chatId}:`, error);
+        execute: async ({ writer }) => {
+          // merge starts consuming the agent immediately; the title can finish in either order.
+          writer.merge(await createAgentUIStream({
+            agent,
+            uiMessages: turn.messages,
+            options: { model: model.id, effort, permissionMode },
+            abortSignal: c.req.raw.signal,
+            generateMessageId,
+            // Attached to the assistant message: which model answered, and what the turn cost.
+            messageMetadata: ({ part }) => {
+              if (part.type === "start") return { model: model.id, effort };
+              if (part.type === "finish-step") {
+                steps.push({
+                  finishReason: part.finishReason,
+                  usage: summarizeUsage(part.usage, model.price, part.providerMetadata),
+                });
+                // useChat consumes finish-step without storing it in message.parts.
+                return { stepUsage: [...steps] };
+              }
+              if (part.type === "finish") {
+                return { usage: summarizeTurnUsage(part.totalUsage, model.price, steps.map((step) => step.usage)) };
+              }
+              return undefined;
+            },
+            // Local app: show the real error in the UI instead of the generic "An error occurred."
+            onError: (error) => (error instanceof Error ? error.message : String(error)),
+            // Runs once per request, also when the stream pauses for approvals or is stopped. After an
+            // approval, responseMessage is the same assistant message continued, so this updates it in place.
+            onEnd: async ({ responseMessage }) => {
+              if (responseMessage.parts.length === 0) return;
+              try {
+                await chats.saveMessages(chatId, [responseMessage]);
+              } catch (error) {
+                console.error(`Couldn't save the response of chat ${chatId}:`, error);
+              }
+            },
+          }));
+
+          if (!chat && action.type === "user-message") {
+            try {
+              const title = await generateTitle({
+                message: action.message.parts.map((part) => part.text).join("\n"),
+                abortSignal: c.req.raw.signal,
+              });
+              await chats.renameChat(chatId, title);
+              writer.write({ type: "data-chat-title", data: { chatId, title }, transient: true });
+            } catch (error) {
+              if (!c.req.raw.signal.aborted) console.error(`Couldn't generate the title of chat ${chatId}:`, error);
+            }
           }
         },
       });
+      return createUIMessageStreamResponse({ stream });
     });
 }
