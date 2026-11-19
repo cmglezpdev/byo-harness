@@ -72,6 +72,11 @@ export default function App() {
     setInput('')
   }
 
+  // Deleting the chat that's open leaves you on a fresh one instead of on a chat that no longer exists.
+  async function deleteChat(id: string) {
+    if ((await chatList.remove(id)) && id === session.id) session.startNew()
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
   }
@@ -127,6 +132,7 @@ export default function App() {
           error={chatList.error}
           onSelect={session.open}
           onNew={session.startNew}
+          onDelete={deleteChat}
           onClose={toggleSidebar}
         />
       )}

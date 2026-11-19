@@ -114,5 +114,11 @@ export function chatRoutes<TOOLS extends ToolSet>(
         },
       });
       return createUIMessageStreamResponse({ stream });
+    })
+    .delete("/chat/:chatId", async (c) => {
+      const chatId = c.req.param("chatId");
+      if (!(await chats.getChat(chatId))) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
+      await chats.deleteChat(chatId);
+      return c.json({ success: true });
     });
 }
