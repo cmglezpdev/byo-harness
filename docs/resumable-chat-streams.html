@@ -1,0 +1,1158 @@
+<title>Resumable chat streams</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout concept: a long technical article on a cool neutral ground. Prose column of 68ch, wide figures
+   that scroll sideways on phones, one live simulation. Blue, orange and green carry meaning in the
+   diagrams (POST, replay, live) and are reused in the playground. */
+:root{
+  --bg:#F4F6F9; --surface:#FFFFFF; --surface-2:#ECEFF4; --fg:#151A23; --fg-dim:#4A5263;
+  --line:#D6DBE4; --line-strong:#98A1B2; --edge:#596274; --code-bg:#EBEEF3;
+  --accent:#2750D0; --accent-soft:#E2E9FB;
+  --post:#2750D0; --post-soft:#DCE5FC;
+  --replay:#B25500; --replay-soft:#FBE6CC;
+  --live:#12754A; --live-soft:#D3EFE1;
+  --bad:#BE3228; --bad-soft:#FADBD7;
+  --font-head:"Space Grotesk",Inter,system-ui,sans-serif;
+  --font-body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1016; --surface:#151A23; --surface-2:#1C2330; --fg:#E6E9EF; --fg-dim:#A2ABBA;
+    --line:#2A3241; --line-strong:#5B6679; --edge:#98A2B4; --code-bg:#1A2029;
+    --accent:#7F9EFF; --accent-soft:#1B2746;
+    --post:#7F9EFF; --post-soft:#1D2A52;
+    --replay:#F2A65A; --replay-soft:#41290E;
+    --live:#52CD90; --live-soft:#103A29;
+    --bad:#FF7B71; --bad-soft:#42201D;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1016; --surface:#151A23; --surface-2:#1C2330; --fg:#E6E9EF; --fg-dim:#A2ABBA;
+  --line:#2A3241; --line-strong:#5B6679; --edge:#98A2B4; --code-bg:#1A2029;
+  --accent:#7F9EFF; --accent-soft:#1B2746;
+  --post:#7F9EFF; --post-soft:#1D2A52;
+  --replay:#F2A65A; --replay-soft:#41290E;
+  --live:#52CD90; --live-soft:#103A29;
+  --bad:#FF7B71; --bad-soft:#42201D;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.65 var(--font-body);-webkit-text-size-adjust:100%}
+.page{max-width:980px;margin:0 auto;padding-block:40px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-head);line-height:1.2;text-wrap:balance;letter-spacing:-0.01em;margin:0}
+h1{font-size:clamp(2.1rem,5.5vw,3.3rem);font-weight:600}
+h2{font-size:clamp(1.5rem,3.4vw,1.9rem);font-weight:600}
+h3{font-size:1.2rem;font-weight:500;margin-top:36px}
+section{padding-top:64px}
+.prose{max-width:68ch}
+.prose>*+*{margin-top:1em}
+.prose h3{margin-top:2em}
+.wide>*+*{margin-top:1em}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ul,ol{padding-left:1.3em}
+li+li{margin-top:.4em}
+code{font:0.88em var(--font-mono);background:var(--code-bg);padding:.12em .38em;border-radius:4px;overflow-wrap:anywhere}
+pre{font:13px/1.6 var(--font-mono);background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:14px 16px;overflow-x:auto;max-width:100%;margin:0}
+pre code{background:none;padding:0;font:inherit;overflow-wrap:normal}
+.cap{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--fg-dim);font-weight:600}
+.lead{font-size:1.15rem;color:var(--fg-dim);max-width:62ch}
+.meta{color:var(--fg-dim);font-size:.9rem}
+
+header{display:flex;flex-direction:column;gap:16px}
+nav.toc{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px 24px;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+nav.toc a{display:block;padding:4px 0;text-decoration:none;color:var(--fg)}
+nav.toc a:hover{color:var(--accent);text-decoration:underline}
+nav.toc .cap{grid-column:1/-1}
+
+.note{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;max-width:68ch}
+.note .cap{display:block;margin-bottom:6px}
+.note.bad{background:var(--bad-soft);border-color:var(--bad)}
+.note.ok{background:var(--live-soft);border-color:var(--live)}
+
+figure{margin:28px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+figcaption{font-size:.92rem;color:var(--fg-dim);margin-top:12px;max-width:80ch}
+.scroll{overflow-x:auto;max-width:100%}
+svg.d{display:block;width:100%;min-width:700px;height:auto;color:var(--edge)}
+.d text{font:12.5px var(--font-body);fill:var(--fg)}
+.d .dim{fill:var(--fg-dim)}
+.d .mono{font-family:var(--font-mono);font-size:11.5px}
+.d .b{font-weight:600}
+.d .m{text-anchor:middle}
+.d .tbad{fill:var(--bad)}
+.d .box{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.2}
+.d .box.post{fill:var(--post-soft);stroke:var(--post)}
+.d .box.replay{fill:var(--replay-soft);stroke:var(--replay)}
+.d .box.live{fill:var(--live-soft);stroke:var(--live)}
+.d .box.bad{fill:var(--bad-soft);stroke:var(--bad)}
+.d .box.dash{fill:none;stroke-dasharray:5 4}
+.d .edge{fill:none;stroke:var(--edge);stroke-width:1.6}
+.d .edge.bad{stroke:var(--bad)}
+.d .edge.post{stroke:var(--post)}
+.d .edge.live{stroke:var(--live)}
+.d .edge.dash{stroke-dasharray:6 4}
+.d .tick{stroke:var(--line-strong);stroke-dasharray:3 4;stroke-width:1}
+.d .area{fill:var(--surface-2);stroke:var(--line-strong);stroke-width:1.2}
+.mk{fill:var(--edge)}.mk-bad{fill:var(--bad)}.mk-post{fill:var(--post)}.mk-live{fill:var(--live)}
+
+.table-wrap{overflow-x:auto;max-width:100%;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:.93rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.78rem;letter-spacing:.05em;text-transform:uppercase;color:var(--fg-dim);font-weight:600;background:var(--surface-2)}
+tr:last-child td{border-bottom:0}
+.tag{display:inline-block;font-size:.78rem;font-weight:600;padding:1px 8px;border-radius:10px;white-space:nowrap}
+.tag.ok{background:var(--live-soft);color:var(--live)}
+.tag.warn{background:var(--replay-soft);color:var(--replay)}
+
+dl.qa{display:grid;gap:20px;margin:0;max-width:72ch}
+dl.qa dt{font-weight:600}
+dl.qa dd{margin:4px 0 0;color:var(--fg)}
+dl.gl{display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:10px 24px;margin:0;max-width:78ch}
+dl.gl dt{font-family:var(--font-mono);font-size:.88rem}
+dl.gl dd{margin:0}
+
+/* playground */
+.sim{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.sim-top{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-end}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{padding:0;margin-bottom:6px}
+.opt{display:flex;flex-wrap:wrap;gap:6px 18px}
+.opt label{display:flex;align-items:center;gap:6px;cursor:pointer}
+select{font:inherit;background:var(--surface-2);color:var(--fg);border:1px solid var(--line-strong);border-radius:6px;padding:6px 8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 .93rem var(--font-body);color:var(--fg);background:var(--surface-2);border:1px solid var(--line-strong);border-radius:6px;padding:8px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:root[data-theme="dark"] button.primary{color:#0D1016}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#0D1016}}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pills{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.pill{background:var(--surface-2);border-radius:6px;padding:8px 12px;min-width:0}
+.pill .cap{display:block;font-size:.7rem}
+.pill b{font-weight:600;font-variant-numeric:tabular-nums}
+.rows{display:flex;flex-direction:column;gap:12px}
+.row .cap{display:block;margin-bottom:4px;font-size:.72rem}
+.cells{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));gap:2px}
+.cell{height:20px;border-radius:2px;background:var(--surface-2);border:1px solid var(--line)}
+.cell.on{background:var(--fg-dim);border-color:var(--fg-dim)}
+.cell.post{background:var(--post);border-color:var(--post)}
+.cell.replay{background:var(--replay);border-color:var(--replay)}
+.cell.live{background:var(--live);border-color:var(--live)}
+.cell.db{background:var(--fg-dim);border-color:var(--fg-dim)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;color:var(--fg-dim)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+ol.log{list-style:none;margin:0;padding:12px 14px;background:var(--surface-2);border-radius:6px;font:12.5px/1.5 var(--font-mono);max-height:300px;overflow-y:auto;min-height:120px}
+ol.log li{display:flex;gap:10px;padding:2px 0}
+ol.log li+li{margin-top:0}
+ol.log .t{color:var(--fg-dim);flex:none;min-width:3.6em;font-variant-numeric:tabular-nums}
+ol.log .ok{color:var(--live)}
+ol.log .warn{color:var(--replay)}
+ol.log .bad{color:var(--bad)}
+@media (max-width:520px){.cells{gap:1px}.cell{height:16px}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="mk"/></marker>
+    <marker id="arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="mk-bad"/></marker>
+    <marker id="arr-post" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="mk-post"/></marker>
+    <marker id="arr-live" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="mk-live"/></marker>
+  </defs>
+</svg>
+
+<div class="page">
+
+<header>
+  <span class="cap">byo-harness · learning notes</span>
+  <h1>Resumable chat streams</h1>
+  <p class="lead">How a chat keeps generating while you are in another chat, and shows you the whole answer when you come back. It starts from what a stream is and ends at the exact lines of code in your app. There is a simulation near the end that you can break on purpose.</p>
+  <p class="meta">Stack: Hono and Node on the server, Vite and React on the client, AI SDK 7 (<code>ai@7.0.173</code>, <code>@ai-sdk/react@4.0.177</code>). The ideas apply to any stack.</p>
+  <nav class="toc" aria-label="Contents">
+    <span class="cap">Contents</span>
+    <a href="#problem">The problem</a>
+    <a href="#streams">What a stream is</a>
+    <a href="#why-it-stops">Why leaving a chat stops the answer</a>
+    <a href="#idea">The idea: separate the job from the connection</a>
+    <a href="#code">The code, piece by piece</a>
+    <a href="#timeline">A full timeline</a>
+    <a href="#browser">What the browser does on entering a chat</a>
+    <a href="#stop">Stop and the 409 guard</a>
+    <a href="#playground">Playground</a>
+    <a href="#limits">Limits and open questions</a>
+    <a href="#bug">The bug we hit</a>
+    <a href="#misconceptions">Common misunderstandings</a>
+    <a href="#reference">Glossary, file map, sources</a>
+  </nav>
+</header>
+
+<!-- ============================================================ -->
+<section id="problem">
+  <div class="prose">
+    <h2>The problem</h2>
+    <p>You ask a long question in chat A. While it is answering you click chat B. Later you come back to A. Sometimes A has stopped halfway, and you cannot tell why.</p>
+    <p>The behavior you want is the one ChatGPT and Claude Code have. The answer is produced on the server whether or not anyone is looking. If you open that chat in the middle of generation, you see everything produced so far and then keep following it live. If you open it after it finished, you see the finished answer.</p>
+    <p>This is a server design question, and the AI SDK is only one way to wire it. Any app that streams a model's output and wants it to survive navigation needs the same three pieces: a job that does not depend on a connection, a buffer of what the job has produced, and a way for a new connection to replay the buffer and then follow the job. The AI SDK ships a client half for this (<code>resume: true</code>) and documents a server half. Its server example uses Redis because it targets serverless deployments, where the request that starts a generation and the request that resumes it can land on different machines. Your server is a single Node process, so a plain <code>Map</code> in memory does the same job.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="streams">
+  <div class="prose">
+    <h2>What a stream is</h2>
+
+    <h3>A response that does not end</h3>
+    <p>A normal HTTP response is a bucket. The server fills it completely and the browser receives it whole. A streamed response is a pipe. The server sends the status line and headers, then keeps the body open and writes pieces into it over time. The browser reads each piece as it arrives. The response ends when the server closes the body.</p>
+    <p>The format your chat uses is called server-sent events (SSE). Each piece is a line starting with <code>data:</code> followed by JSON, and a blank line ends the piece. The shape looks like this (illustrative, the real list of chunk types in your app also includes reasoning, tool calls, step boundaries and metadata):</p>
+  </div>
+<pre><code>HTTP/1.1 200 OK
+content-type: text/event-stream
+
+data: {"type":"start","messageId":"msg_x1"}
+
+data: {"type":"text-start","id":"t0"}
+
+data: {"type":"text-delta","id":"t0","delta":"You have "}
+
+data: {"type":"text-delta","id":"t0","delta":"12 projects."}
+
+data: {"type":"finish"}
+</code></pre>
+  <div class="prose">
+    <p>Each of those pieces is a <strong>chunk</strong>. A chunk is an event, and it is not a token. One <code>text-delta</code> can carry several tokens, and many chunks carry no text at all. When this page says "300 chunks", read it as "300 events".</p>
+
+    <h3>The stream object in code</h3>
+    <p>In JavaScript a stream is a <code>ReadableStream</code>. It is an object with a queue inside and two ends, and each end has its own handle.</p>
+    <ul>
+      <li>The <strong>controller</strong> is the handle for the writing end. <code>controller.enqueue(x)</code> puts something in the queue and <code>controller.close()</code> ends the stream. Whoever creates the stream receives the controller.</li>
+      <li>The <strong>reader</strong> is the handle for the reading end. <code>await reader.read()</code> returns <code>{ value, done }</code>: the next item from the queue, or <code>done: true</code> once the stream is closed and empty.</li>
+    </ul>
+  </div>
+
+  <figure>
+    <div class="scroll">
+    <svg class="d" viewBox="0 0 920 200" role="img" aria-label="A ReadableStream has a controller at its writing end and a reader at its reading end, with a FIFO queue between them. Cancelling from the reader side calls the cancel callback of whoever created the stream.">
+      <rect class="box" x="10" y="60" width="200" height="64" rx="6"/>
+      <text class="b m" x="110" y="88">Whoever creates it</text>
+      <text class="mono dim m" x="110" y="108">start(controller) { … }</text>
+
+      <line class="edge" x1="210" y1="92" x2="358" y2="92" marker-end="url(#arr)"/>
+      <text class="mono m" x="284" y="80">controller.enqueue(x)</text>
+      <text class="mono dim m" x="284" y="112">controller.close()</text>
+
+      <rect class="box" x="360" y="60" width="200" height="64" rx="32"/>
+      <rect class="box post" x="378" y="78" width="36" height="28" rx="3"/><text class="m" x="396" y="97">1</text>
+      <rect class="box post" x="422" y="78" width="36" height="28" rx="3"/><text class="m" x="440" y="97">2</text>
+      <rect class="box post" x="466" y="78" width="36" height="28" rx="3"/><text class="m" x="484" y="97">3</text>
+      <rect class="box dash" x="510" y="78" width="36" height="28" rx="3"/>
+      <text class="dim m" x="460" y="50">internal queue, first in first out</text>
+
+      <line class="edge" x1="562" y1="92" x2="708" y2="92" marker-end="url(#arr)"/>
+      <text class="mono m" x="635" y="80">reader.read()</text>
+      <text class="mono dim m" x="635" y="112">{ value, done }</text>
+
+      <rect class="box" x="710" y="60" width="200" height="64" rx="6"/>
+      <text class="b m" x="810" y="88">Whoever consumes it</text>
+      <text class="mono dim m" x="810" y="108">stream.getReader()</text>
+
+      <path class="edge dash" d="M810 124 L810 162 L110 162 L110 128" marker-end="url(#arr)"/>
+      <text class="m" x="460" y="182">reader.cancel() runs the cancel() callback that the creator wrote</text>
+    </svg>
+    </div>
+    <figcaption>The two ends of a stream. The creator writes through the controller and the consumer reads through the reader. If the consumer walks away it can cancel, and the creator hears about it through its own <code>cancel()</code> callback.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>A tiny example with the roles split apart:</p>
+  </div>
+<pre><code>let controller;
+const stream = new ReadableStream({
+  start(c) { controller = c; },        // the runtime hands you the controller once, at creation
+  cancel(reason) { /* the reader left */ },
+});
+
+controller.enqueue("hello");           // the writing side
+controller.enqueue("world");
+controller.close();
+
+const reader = stream.getReader();     // the reading side
+await reader.read();                   // { value: "hello", done: false }
+await reader.read();                   // { value: "world", done: false }
+await reader.read();                   // { value: undefined, done: true }</code></pre>
+  <div class="prose">
+    <p><code>start</code> and <code>cancel</code> are not hidden internals. They are callbacks you pass to the constructor, and the runtime calls them: <code>start</code> once, immediately, and <code>cancel</code> when the consumer gives up. Closing does not discard what is already queued, so a reader still receives everything that was enqueued before <code>close()</code>.</p>
+
+    <h3>Is a stream lazy?</h3>
+    <p>It depends on how the producer was written. A producer that uses a <code>pull()</code> callback only runs when the consumer asks for more, and it pauses when the queue is full. That pausing is called backpressure. A producer that uses <code>start()</code> and pushes with <code>enqueue</code> runs on its own and fills the queue whether or not anyone reads.</p>
+    <p>The stream your server builds, <code>createUIMessageStream</code>, is the second kind. I checked its source: it calls your <code>execute</code> function at the moment it is created, and <code>writer.merge(...)</code> starts a loop that reads the agent's stream and pushes every chunk with <code>enqueue</code>, with no backpressure. So the model starts generating when the stream is created, and no reader is needed. Backpressure exists, but it is not what kills your generation when you leave a chat. The next section shows what does.</p>
+
+    <h3>Connecting streams</h3>
+    <ul>
+      <li><code>stream.pipeThrough(transform)</code> connects a stream to a transformer and returns <strong>another stream</strong>. <code>TextEncoderStream</code> is a transformer that turns strings into bytes, because an HTTP body carries bytes.</li>
+      <li><code>new Response(stream, { headers })</code> is where HTTP starts. A <code>Response</code> whose body is a stream is a streamed response. The server framework sends the headers and then pumps the body to the socket piece by piece.</li>
+      <li><code>stream.tee()</code> splits a stream into two streams that each receive every chunk. The source is cancelled only if <strong>both</strong> copies are cancelled. While one copy still has a reader, the source keeps running.</li>
+    </ul>
+    <p>That last property is the foundation of the whole design.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="why-it-stops">
+  <div class="prose">
+    <h2>Why leaving a chat stops the answer</h2>
+    <p>Before the change, the chain from the model to your screen was a single pipe: the model's stream goes into the agent, the agent's chunks go into <code>createUIMessageStream</code>, that stream becomes the SSE body of the <code>POST /chat</code> response, and the browser reads it.</p>
+    <p>On the browser side, <code>useChat</code> creates one <code>Chat</code> object per chat id. When the id changes or the component unmounts, its cleanup runs <code>chat.stop()</code>, which aborts the <code>fetch</code>. I confirmed this in the source of <code>@ai-sdk/react</code>. From the server's point of view the connection closes, and two separate things then stop the work:</p>
+    <ol>
+      <li><strong>The abort signal.</strong> <code>chat-routes.ts</code> passed <code>abortSignal: c.req.raw.signal</code> to the agent. That signal fires when the request's connection closes, and the model call is cancelled.</li>
+      <li><strong>Cancel travelling upstream.</strong> When the body of the response is cancelled, the cancellation walks back through every pipe. <code>createUIMessageStream</code> has a <code>cancel()</code> that cancels the stream it merged from the agent, and the agent stops.</li>
+    </ol>
+  </div>
+
+  <figure>
+    <div class="scroll">
+    <svg class="d" viewBox="0 0 920 310" role="img" aria-label="Before the change, closing the browser connection kills generation by two paths: the request abort signal reaching the model, and a cancel travelling back up the pipe to the agent and stream.">
+      <rect class="box" x="10" y="120" width="120" height="64" rx="6"/>
+      <text class="b m" x="70" y="148">Model API</text><text class="dim m" x="70" y="168">provider stream</text>
+      <rect class="box" x="200" y="120" width="180" height="64" rx="6"/>
+      <text class="b m" x="290" y="148">agent +</text><text class="mono dim m" x="290" y="168">createUIMessageStream</text>
+      <rect class="box" x="450" y="120" width="150" height="64" rx="6"/>
+      <text class="b m" x="525" y="148">HTTP response</text><text class="mono dim m" x="525" y="168">POST /chat</text>
+      <rect class="box post" x="670" y="120" width="240" height="64" rx="6"/>
+      <text class="b m" x="790" y="148">Browser · useChat</text><text class="dim m" x="790" y="168">unmount calls chat.stop()</text>
+
+      <line class="edge" x1="130" y1="152" x2="198" y2="152" marker-end="url(#arr)"/><text class="dim m" x="164" y="142">tokens</text>
+      <line class="edge" x1="380" y1="152" x2="448" y2="152" marker-end="url(#arr)"/><text class="dim m" x="414" y="142">chunks</text>
+      <line class="edge" x1="600" y1="152" x2="668" y2="152" marker-end="url(#arr)"/><text class="dim m" x="634" y="142">SSE</text>
+
+      <path class="edge bad dash" d="M790 184 L790 262 L70 262 L70 188" marker-end="url(#arr-bad)"/>
+      <text class="tbad m" x="430" y="254">① abortSignal = request.signal fires when the connection closes, so the model call is cancelled</text>
+
+      <path class="edge bad dash" d="M790 120 L790 50 L290 50 L290 116" marker-end="url(#arr-bad)"/>
+      <text class="tbad m" x="540" y="42">② cancel() travels back up the pipe: response, then stream, then agent</text>
+    </svg>
+    </div>
+    <figcaption>The connection was the only lifeline of the job. Closing it reached the model by two routes at the same time, so removing just one of them would not have been enough.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>There is one more detail that explains the "sometimes it stops responding" symptom. Your <code>onEnd</code> callback saves whatever the response contained when the stream ended, including when it was cut short. So after you came back, the saved answer was a truncated one, and nothing was running to finish it.</p>
+    <div class="note"><span class="cap">Not verified</span>I did not confirm that <code>@hono/node-server</code> fires <code>request.signal</code> when the client disconnects. It matches what you saw, and the second route (cancel upstream) does not depend on it.</div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="idea">
+  <div class="prose">
+    <h2>The idea: separate the job from the connection</h2>
+    <p>Three roles that used to be one pipe become three separate things.</p>
+    <ul>
+      <li>The <strong>producer</strong> is the model call. It must keep running whether or not anyone is connected.</li>
+      <li>The <strong>buffer</strong> is an array in memory with every chunk produced so far.</li>
+      <li>The <strong>subscribers</strong> are HTTP connections. They come and go. Each one receives the buffer from the start, then whatever is produced next.</li>
+    </ul>
+    <p>The rules that follow from that:</p>
+    <ol>
+      <li>The job has its own <code>AbortController</code>. A closed connection does not touch it. Only an explicit stop request does.</li>
+      <li>Everything the job produces is appended to the buffer.</li>
+      <li>A connection that arrives late reads the buffer first (the replay) and is then attached to the live feed.</li>
+      <li>When the job ends, the full message is saved to the database, the subscribers are closed and the buffer is thrown away.</li>
+    </ol>
+    <p>That leaves two places where a chat's data can live. The database holds finished messages. Memory holds the answer that is being generated right now. Opening a chat has to look in both, which is why it makes two requests (see <a href="#browser">the browser section</a>).</p>
+    <p>I called the buffer plus its subscribers a <strong>run</strong>. One chat has at most one run at a time, kept in a <code>Map</code> keyed by chat id.</p>
+  </div>
+
+  <figure>
+    <div class="scroll">
+    <svg class="d" viewBox="0 0 920 400" role="img" aria-label="After the change, the model's stream is split with tee. One copy goes to the POST response and the browser. The other copy is read by run.consume, which appends every chunk to a buffer and pushes it to each subscriber. Only the stop endpoint can abort the model.">
+      <rect class="box" x="10" y="172" width="120" height="56" rx="6"/>
+      <text class="b m" x="70" y="198">Model API</text><text class="dim m" x="70" y="216">keeps running</text>
+      <line class="edge" x1="130" y1="200" x2="188" y2="200" marker-end="url(#arr)"/>
+
+      <rect class="box" x="190" y="172" width="160" height="56" rx="6"/>
+      <text class="b m" x="270" y="198">UI message stream</text><text class="dim m" x="270" y="216">starts on creation</text>
+      <line class="edge" x1="350" y1="200" x2="398" y2="200" marker-end="url(#arr)"/>
+
+      <rect class="box post" x="400" y="172" width="80" height="56" rx="6"/>
+      <text class="b m" x="440" y="206">tee()</text>
+
+      <path class="edge post" d="M480 190 L515 190 L515 90 L543 90" marker-end="url(#arr-post)"/>
+      <path class="edge" d="M480 210 L515 210 L515 310 L543 310" marker-end="url(#arr)"/>
+      <text class="dim" x="522" y="150">copy 1</text><text class="dim" x="522" y="262">copy 2</text>
+
+      <rect class="box post" x="545" y="62" width="160" height="56" rx="6"/>
+      <text class="b m" x="625" y="88">Response to POST</text><text class="dim m" x="625" y="106">first connection</text>
+      <line class="edge post" x1="705" y1="90" x2="743" y2="90" marker-end="url(#arr-post)"/>
+      <rect class="box post" x="745" y="62" width="165" height="56" rx="6"/>
+      <text class="b m" x="827" y="88">Browser</text><text class="dim m" x="827" y="106">only while you stay</text>
+
+      <rect class="box" x="545" y="282" width="160" height="56" rx="6"/>
+      <text class="b m" x="625" y="308">run.consume()</text><text class="dim m" x="625" y="326">reads to the very end</text>
+      <path class="edge" d="M705 300 L725 300 L725 272 L743 272" marker-end="url(#arr)"/><text class="dim" x="712" y="266" text-anchor="end">push</text>
+      <path class="edge" d="M705 320 L725 320 L725 348 L743 348" marker-end="url(#arr)"/><text class="dim" x="712" y="368" text-anchor="end">enqueue</text>
+      <rect class="box live" x="745" y="250" width="165" height="44" rx="6"/>
+      <text class="b m" x="827" y="270">chunks[]</text><text class="dim m" x="827" y="286">everything so far</text>
+      <rect class="box live" x="745" y="326" width="165" height="44" rx="6"/>
+      <text class="b m" x="827" y="346">subscribers</text><text class="dim m" x="827" y="362">one per GET /stream</text>
+
+      <rect class="box dash" x="190" y="290" width="160" height="50" rx="6"/>
+      <text class="b m" x="270" y="312">run.abort</text><text class="mono dim m" x="270" y="330">AbortController</text>
+      <path class="edge dash" d="M270 290 L270 232" marker-end="url(#arr)"/>
+      <text class="dim" x="278" y="266">POST /stop only</text>
+
+      <text class="dim" x="190" y="376">Cancelling copy 1 (the browser leaves) does not cancel the source.</text>
+      <text class="dim" x="190" y="392">Only cancelling both copies would, and run.consume() never cancels its copy.</text>
+    </svg>
+    </div>
+    <figcaption>The pipe after the change. The browser leaving closes copy 1 and nothing else. Copy 2 is read by <code>run.consume()</code>, which writes each chunk to the buffer and hands it to every connected subscriber at the same moment.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <p>Two changes disable the two routes from the previous section. Using <code>run.abort.signal</code> instead of <code>request.signal</code> closes route 1. The <code>tee</code> closes route 2, because the cancel that arrives from the browser stops at copy 1. You need both. If you kept <code>request.signal</code>, the extra reader would not help, because route 1 would still stop the model.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="code">
+  <div class="prose">
+    <h2>The code, piece by piece</h2>
+
+    <h3>The run</h3>
+    <p>This is <code>apps/server/src/application/chat-runs.ts</code>. I use the name <code>subscribers</code> for the Set. In your file it is called <code>readers</code>, which is easy to confuse with the reader inside <code>consume</code>, so renaming it is worth doing.</p>
+  </div>
+<pre><code>export class ChatRun {
+  readonly abort = new AbortController();
+  private readonly chunks: string[] = [];
+  private readonly subscribers = new Set&lt;ReadableStreamDefaultController&lt;string&gt;&gt;();
+  private finished = false;
+
+  async consume(stream: ReadableStream&lt;string&gt;) {
+    const reader = stream.getReader();               // the one real reader of the generation
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        this.chunks.push(value);                       // 1. remember it
+        for (const c of this.subscribers) c.enqueue(value); // 2. hand it to everyone connected
+      }
+    } finally {
+      this.finished = true;
+      for (const c of this.subscribers) c.close();   // end every connected response
+      this.subscribers.clear();
+    }
+  }
+
+  subscribe(): ReadableStream&lt;string&gt; {
+    let self: ReadableStreamDefaultController&lt;string&gt;;
+    return new ReadableStream&lt;string&gt;({
+      start: (controller) => {
+        self = controller;
+        for (const chunk of this.chunks) controller.enqueue(chunk); // replay
+        if (this.finished) controller.close();
+        else this.subscribers.add(controller);                      // attach to the live feed
+      },
+      cancel: () => { this.subscribers.delete(self); },            // that connection left
+    });
+  }
+}
+
+export class ChatRuns {
+  private readonly runs = new Map&lt;string, ChatRun&gt;();
+  get(chatId: string) { return this.runs.get(chatId); }
+  start(chatId: string) { const run = new ChatRun(); this.runs.set(chatId, run); return run; }
+  end(chatId: string, run: ChatRun) { if (this.runs.get(chatId) === run) this.runs.delete(chatId); }
+}</code></pre>
+
+  <div class="prose">
+    <h3>Two kinds of "reader"</h3>
+    <p>This is the part that confuses most people, so it is worth being exact.</p>
+    <ul>
+      <li><code>const reader = stream.getReader()</code> inside <code>consume</code> is a true reader. It reads copy 2 of the generation, from beginning to end. There is exactly one per run.</li>
+      <li>The Set does not contain readers. It contains <strong>controllers</strong>, one for each stream that <code>subscribe()</code> created. Each <code>GET /stream</code> request calls <code>subscribe()</code>, which creates a new stream, and the runtime calls its <code>start(controller)</code> straight away. The line <code>this.subscribers.add(controller)</code> is the only place anything enters the Set. When that connection goes away the runtime calls <code>cancel</code>, which removes it.</li>
+    </ul>
+    <p>So <code>consume</code> reads from the model side and writes into every subscriber's stream through its controller. The Set is the list of places to write.</p>
+
+    <h3>The step that must stay atomic</h3>
+    <p>Look at the body of the loop. <code>this.chunks.push(value)</code> and the <code>enqueue</code> calls have no <code>await</code> between them. JavaScript runs one piece of synchronous code to completion before anything else can run. That has a precise consequence for a new subscriber. <code>start()</code> is also fully synchronous: it replays the buffer and registers the controller in one uninterrupted step. So any given chunk is in exactly one of two situations. Either it was pushed before <code>start()</code> ran, in which case it is part of the replay, or it is pushed after, in which case the loop delivers it through the Set. It cannot be missed and it cannot be sent twice. If you ever add an <code>await</code> between the push and the enqueue, a <code>start()</code> could slip in between and break that guarantee.</p>
+  </div>
+
+  <figure>
+    <div class="scroll">
+    <svg class="d" viewBox="0 0 920 245" role="img" aria-label="The queue inside a subscriber's stream. Replay chunks 1 to 5 are enqueued first by start, then live chunks 6 and 7 are appended by consume. The socket drains the queue from the front.">
+      <rect class="box" x="10" y="92" width="110" height="56" rx="6"/>
+      <text class="b m" x="65" y="116">HTTP socket</text><text class="dim m" x="65" y="134">writes bytes</text>
+      <line class="edge" x1="218" y1="120" x2="124" y2="120" marker-end="url(#arr)"/>
+      <text class="dim m" x="171" y="110">drains</text>
+
+      <rect class="box" x="220" y="84" width="450" height="72" rx="36"/>
+      <rect class="box replay" x="236" y="100" width="40" height="40" rx="3"/><text class="m" x="256" y="125">1</text>
+      <rect class="box replay" x="284" y="100" width="40" height="40" rx="3"/><text class="m" x="304" y="125">2</text>
+      <rect class="box replay" x="332" y="100" width="40" height="40" rx="3"/><text class="m" x="352" y="125">3</text>
+      <rect class="box replay" x="380" y="100" width="40" height="40" rx="3"/><text class="m" x="400" y="125">4</text>
+      <rect class="box replay" x="428" y="100" width="40" height="40" rx="3"/><text class="m" x="448" y="125">5</text>
+      <rect class="box live" x="476" y="100" width="40" height="40" rx="3"/><text class="m" x="496" y="125">6</text>
+      <rect class="box live" x="524" y="100" width="40" height="40" rx="3"/><text class="m" x="544" y="125">7</text>
+      <rect class="box dash" x="572" y="100" width="40" height="40" rx="3"/>
+      <rect class="box dash" x="620" y="100" width="40" height="40" rx="3"/>
+
+      <path class="edge" d="M236 74 L236 66 L468 66 L468 74"/>
+      <text class="m" x="352" y="52">start() enqueues the 5 chunks already in chunks[]</text>
+      <path class="edge" d="M476 168 L476 176 L564 176 L564 168"/>
+      <text class="m" x="520" y="196">consume() appends the new ones</text>
+
+      <rect class="box" x="770" y="92" width="140" height="56" rx="6"/>
+      <text class="b m" x="840" y="116">run.consume()</text><text class="dim m" x="840" y="134">push + enqueue</text>
+      <line class="edge" x1="768" y1="120" x2="674" y2="120" marker-end="url(#arr)"/>
+      <text class="dim m" x="721" y="110">enqueue</text>
+
+      <text class="dim" x="10" y="232">The front of the queue is on the left. Replay and live share one queue, so order is preserved with no coordination.</text>
+    </svg>
+    </div>
+    <figcaption>The handoff from "what already happened" to "what happens next" is just one queue. Encoding chunks into the queue is instant, because it is memory. The socket sends them at network speed, in order.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <h3>The three routes</h3>
+    <p>In <code>apps/server/src/presentation/chat-routes.ts</code>:</p>
+  </div>
+<pre><code>// A late connection: replay + live, or 204 when nothing is running.
+.get("/chat/:chatId/stream", (c) =&gt; {
+  const run = runs.get(c.req.param("chatId"));
+  if (!run) return c.body(null, 204);
+  return new Response(
+    run.subscribe().pipeThrough(new TextEncoderStream()),   // strings -&gt; bytes, still a stream
+    { headers: UI_MESSAGE_STREAM_HEADERS },                  // makes it an SSE response
+  );
+})
+
+// The only way to stop a generation now.
+.post("/chat/:chatId/stop", (c) =&gt; {
+  runs.get(c.req.param("chatId"))?.abort.abort();
+  return c.json({ ok: true });
+})
+
+.post("/chat", async (c) =&gt; {
+  // ... validate the request ...
+  if (runs.get(chatId)) return c.json({ error: "This chat is already generating a response." }, 409);
+  // ... save the user message ...
+  const run = runs.start(chatId);                    // create the run exactly once, here
+
+  const stream = createUIMessageStream({
+    execute: async ({ writer }) =&gt; {
+      writer.merge(await createAgentUIStream({
+        agent, uiMessages: turn.messages,
+        abortSignal: run.abort.signal,               // was c.req.raw.signal
+        // onEnd saves the message to the database
+      }));
+      // title generation also uses run.abort.signal
+    },
+  });
+
+  return createUIMessageStreamResponse({
+    stream,
+    consumeSseStream: ({ stream }) =&gt; {              // the SDK passes you copy 2 of the SSE stream
+      void run.consume(stream)
+        .catch((error) =&gt; console.error(`Run of chat ${chatId} failed:`, error))
+        .finally(() =&gt; runs.end(chatId, run));
+    },
+  });
+})</code></pre>
+
+  <div class="prose">
+    <p><code>consumeSseStream</code> is the SDK's hook for the second outlet. Inside <code>createUIMessageStreamResponse</code> the SSE stream is passed through <code>tee()</code>. One copy becomes the response body and the other is handed to this callback. I confirmed this in the source. The callback returns immediately because <code>consume</code> runs on its own, so the response is not delayed.</p>
+
+    <h3>The client</h3>
+  </div>
+<pre><code>const { messages, setMessages, sendMessage, status, stop } = useChat&lt;ChatMessage&gt;({
+  id: session.id,
+  transport,
+  resume: true,          // on mount, GET /api/chat/:id/stream (not the default; off unless you set it)
+  // ...
+})
+
+function stopGeneration() {
+  void fetch(`/api/chat/${encodeURIComponent(session.id)}/stop`, { method: 'POST' })
+  stop()                 // closes this tab's connection; the server aborts through the endpoint
+}</code></pre>
+  <div class="prose">
+    <p>The default reconnect URL is built by the transport as <code>{api}/{encodeURIComponent(chatId)}/stream</code> and a <code>204</code> answer makes it return nothing. Both are in the source of <code>DefaultChatTransport.reconnectToStream</code>. That is why the route is <code>/chat/:chatId/stream</code>, with the same singular <code>chat</code> as the <code>POST</code>.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="timeline">
+  <div class="prose">
+    <h2>A full timeline</h2>
+    <p>Take a long answer of 600 chunks. You watch the first 100, leave, come back after 200 more have been produced, and stay until it finishes.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="d" viewBox="0 0 920 335" role="img" aria-label="Timeline of one generation. The model runs from send to done. The POST connection is open only until the user leaves. Server memory grows throughout. The GET connection opens when the user returns and shows a replay burst of 300 chunks followed by live chunks. The browser shows chunks 1 to 100, then nothing, then 1 to 300 at once, then live until 600.">
+      <line class="tick" x1="190" y1="30" x2="190" y2="292"/>
+      <line class="tick" x1="350" y1="30" x2="350" y2="292"/>
+      <line class="tick" x1="530" y1="30" x2="530" y2="292"/>
+      <line class="tick" x1="860" y1="30" x2="860" y2="292"/>
+      <text class="b m" x="190" y="20">t0 · Send</text>
+      <text class="b m" x="350" y="20">t1 · Leave</text>
+      <text class="b m" x="530" y="20">t2 · Return</text>
+      <text class="b m" x="860" y="20">t4 · Done</text>
+
+      <text class="dim" x="8" y="66">Model</text>
+      <rect class="box" x="190" y="48" width="670" height="28" rx="4"/>
+      <text class="m" x="525" y="67">generates chunks 1 … 600, never interrupted</text>
+
+      <text class="dim" x="8" y="116">POST connection</text>
+      <rect class="box post" x="190" y="98" width="160" height="28" rx="4"/>
+      <text class="m" x="270" y="117">open · chunks 1–100</text>
+
+      <text class="dim" x="8" y="166">Server memory</text>
+      <polygon class="area" points="190,176 860,176 860,148"/>
+      <text class="dim" x="198" y="155">chunks[] grows with every chunk and is deleted at t4</text>
+
+      <text class="dim" x="8" y="216">GET /stream connection</text>
+      <text class="dim" x="536" y="193">replay: chunks 1–300 in one burst</text>
+      <rect class="box replay" x="530" y="198" width="26" height="28" rx="4"/>
+      <rect class="box live" x="556" y="198" width="304" height="28" rx="4"/>
+      <text class="m" x="708" y="217">open · live chunks 301–600</text>
+
+      <text class="dim" x="8" y="266">What the browser shows</text>
+      <rect class="box post" x="190" y="248" width="160" height="28" rx="4"/>
+      <text class="m" x="270" y="267">chunks 1–100</text>
+      <rect class="box dash" x="350" y="248" width="180" height="28" rx="4"/>
+      <text class="dim m" x="440" y="267">you are in another chat</text>
+      <rect class="box replay" x="530" y="248" width="26" height="28" rx="4"/>
+      <rect class="box live" x="556" y="248" width="304" height="28" rx="4"/>
+      <text class="m" x="708" y="267">follows live to 600</text>
+
+      <rect class="box post" x="190" y="304" width="14" height="14" rx="2"/><text class="dim" x="210" y="316">arrived on the POST connection</text>
+      <rect class="box replay" x="440" y="304" width="14" height="14" rx="2"/><text class="dim" x="460" y="316">replay, sent in one burst</text>
+      <rect class="box live" x="650" y="304" width="14" height="14" rx="2"/><text class="dim" x="670" y="316">live, at the model's speed</text>
+    </svg>
+    </div>
+    <figcaption>One generation seen from five angles. The model line never changes. The POST connection dies at t1 and the GET connection takes over at t2. The orange block is narrow on purpose: the replay is already in memory, so it takes almost no time.</figcaption>
+  </figure>
+
+  <div class="prose">
+    <ol>
+      <li><strong>t0, send.</strong> <code>POST /chat</code> creates the run and starts the model. <code>tee()</code> splits the stream. Copy 1 is the response you are reading. Copy 2 is read by <code>run.consume()</code>, which writes into <code>chunks[]</code>. You watch chunks 1 to 100 arrive at the model's pace.</li>
+      <li><strong>t1, leave.</strong> The component unmounts and <code>chat.stop()</code> aborts the fetch. Copy 1 is cancelled. Copy 2 is still being read, so the source stays alive, and nothing touched <code>run.abort</code>, so the model call continues. Chunks 101 to 300 are produced and appended to <code>chunks[]</code>. No subscriber exists, so the loop only stores them.</li>
+      <li><strong>t2, return.</strong> A fresh <code>Chat</code> object is created for this id with an empty message list. <code>resume: true</code> sends <code>GET /chat/:id/stream</code>. The server finds the run, calls <code>subscribe()</code>, queues chunks 1 to 300 and registers the controller. The browser receives them from the start. The SDK resets the message at the first <code>start</code> chunk and rebuilds it, which is why the replay has to begin at chunk 1: the browser kept nothing.</li>
+      <li><strong>Between t2 and t4.</strong> Chunks 301 to 600 are produced. For each one, <code>consume</code> appends it to <code>chunks[]</code> and enqueues it to the subscriber in the same synchronous step. The same GET connection carries them. There is no second POST. The GET response simply stays open and becomes your stream.</li>
+      <li><strong>t4, done.</strong> The agent's <code>onEnd</code> saves the full message to the database. The stream closes, <code>consume</code> leaves its loop and the <code>finally</code> block closes every subscriber, and <code>runs.end</code> removes the run. Memory is empty from here. A later visit gets a <code>204</code> and finds the message in the database.</li>
+    </ol>
+    <p>If you leave and return again before t4, the same thing happens again. A new GET arrives and replays from chunk 1 up to whatever exists at that moment, then follows live. Leaving never deletes anything from memory. Only the end of the generation does.</p>
+    <p>The memory copy is not a stop on the way from the model to your browser. Each chunk goes through <code>consume</code> exactly once, and <code>consume</code> does two things with it at the same instant: store it, and push it to whoever is connected.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="browser">
+  <div class="prose">
+    <h2>What the browser does on entering a chat</h2>
+    <p>Opening a chat sends two requests, and they do not know about each other.</p>
+  </div>
+  <figure>
+    <div class="scroll">
+    <svg class="d" viewBox="0 0 920 250" role="img" aria-label="Opening a chat sends two independent requests: one for saved messages that reads the database, one for the stream that checks the in-memory runs map and answers 204 or replays then follows live.">
+      <rect class="box post" x="10" y="80" width="170" height="90" rx="6"/>
+      <text class="b m" x="95" y="110">Browser</text><text class="dim m" x="95" y="130">opens chat A</text><text class="dim m" x="95" y="148">new Chat, no messages</text>
+
+      <path class="edge" d="M180 105 L260 105 L260 50 L638 50" marker-end="url(#arr)"/>
+      <text class="mono" x="272" y="40">GET /api/chats/:id/messages</text>
+      <text class="dim" x="272" y="66">useChatHistory, a plain fetch()</text>
+      <rect class="box" x="640" y="20" width="270" height="60" rx="6"/>
+      <text class="b m" x="775" y="46">Database</text><text class="dim m" x="775" y="64">finished messages only</text>
+
+      <path class="edge live" d="M180 145 L260 145 L260 200 L638 200" marker-end="url(#arr-live)"/>
+      <text class="mono" x="272" y="190">GET /api/chat/:id/stream</text>
+      <text class="dim" x="272" y="216">sent by the SDK because resume: true</text>
+      <rect class="box live" x="640" y="165" width="270" height="72" rx="6"/>
+      <text class="b m" x="775" y="187">runs Map in memory</text><text class="dim m" x="775" y="205">the answer in progress, if any</text><text class="m" x="775" y="224">204 if none · 200 replay, then live</text>
+
+      <text class="dim" x="272" y="130">Neither request waits for the other.</text>
+    </svg>
+    </div>
+    <figcaption>Two stores, two questions. The messages request answers "what is saved" and the stream request answers "is something being written right now".</figcaption>
+  </figure>
+
+  <div class="prose">
+    <ul>
+      <li>A <code>204</code> on the stream does not trigger a messages request. It only tells the SDK that nothing is running, so the chat status goes back to <code>ready</code>. The messages request comes from your own <code>useChatHistory</code> hook, which fires whenever <code>savedId</code> is not null.</li>
+      <li>The stream never contains old messages. It carries the events of the single answer being generated. Everything earlier in the conversation comes from the database.</li>
+      <li>While an answer is running, the database does not have it yet, because <code>onEnd</code> saves it at the end. That is why the history request alone would show the conversation without the answer being written.</li>
+      <li>If the generation finishes between the two requests, the finished message can arrive through both. This does not duplicate it, because when the SDK writes a message it looks for one with the same id and replaces it. I read that in <code>Chat</code>.</li>
+    </ul>
+    <h3>Why the history request may seem to never run</h3>
+    <p>Two reasons. The dev panel only logs requests that go through the transport, so the history request, which uses a plain <code>fetch</code>, never appears there. Open the browser's Network tab to see it. Also, <code>savedId</code> is <code>null</code> for a chat created in the same tab, because its messages are already in memory, so no fetch is needed. It fires when you pick a chat from the sidebar or load the page with <code>?chat=&lt;id&gt;</code>.</p>
+    <h3>The race</h3>
+    <p>Both requests go out together and the last to finish wins when it writes to the message list. If the history response arrives in the middle of a replay, its <code>setMessages(...)</code> replaces the array and removes the answer being drawn. From the SDK source the next chunk puts the message back, so the result is a flicker, not a lost answer. I have not tried it in your app. If it flickers, remove <code>resume: true</code> and call <code>resumeStream()</code> yourself right after the history has been set.</p>
+    <h3>Streamed, but it looks instant</h3>
+    <p>The replay is a real stream too, in the same HTTP response. The chunks already in memory are all queued at once, so they leave as fast as the socket can send them, and on localhost that looks instantaneous. Several chunks can even share one network packet. The chunks after that come one at a time as the model produces them. The browser parses both the same way.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="stop">
+  <div class="prose">
+    <h2>Stop and the 409 guard</h2>
+    <p>Before the change, closing the connection stopped the model, so the Stop button could simply close the connection. Now the connection is only a window onto the run. Closing it changes nothing on the server, so Stop needs its own message. <code>POST /chat/:id/stop</code> calls <code>run.abort.abort()</code>. The AI SDK documentation says the same: abort and resume do not mix, so use a dedicated stop endpoint and do not call it from navigation or unmount cleanup.</p>
+    <p>The 409 protects against a second generation in the same chat. When you come back to a chat that is still generating, the new <code>Chat</code> object starts in <code>ready</code> until the GET answers. In that window you could press send. Without the guard two runs would write into one conversation. The guard is a check before the run is created, and only before. If you put it after <code>runs.start</code>, it always fires, as <a href="#bug">the bug section</a> shows.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="playground">
+  <div class="wide">
+    <div class="prose">
+      <h2>Playground</h2>
+      <p>This simulation runs the same <code>ChatRun</code> class as above, with real <code>ReadableStream</code>, <code>tee()</code> and controllers, in your browser. The model is a timer that produces 48 chunks. Nothing is mocked in the stream plumbing, so what you see is the mechanism.</p>
+      <p>Things to try:</p>
+      <ol>
+        <li>Choose <em>Original</em>, press Send, wait a moment, press Leave, then Return. The model stopped when you left, and the database holds a partial answer.</li>
+        <li>Press Reset and choose <em>Decoupled</em>. Send, Leave, wait three seconds, Return. Watch the orange replay appear at once, then green live chunks.</li>
+        <li>Send, then press Send again while it runs to see the 409.</li>
+        <li>Leave and Return several times in a row. Each GET replays from chunk 1.</li>
+        <li>Press Stop in each mode and compare what the log says happened.</li>
+      </ol>
+    </div>
+
+    <div class="sim" id="sim">
+      <div class="sim-top">
+        <fieldset>
+          <legend class="cap">Server design</legend>
+          <div class="opt">
+            <label><input type="radio" name="mode" value="coupled"> Original: model tied to the connection</label>
+            <label><input type="radio" name="mode" value="decoupled" checked> Decoupled: run + tee</label>
+          </div>
+        </fieldset>
+        <div>
+          <label class="cap" for="speed" style="display:block;margin-bottom:6px">Model speed</label>
+          <select id="speed">
+            <option value="300">Slow (300 ms per chunk)</option>
+            <option value="150" selected>Normal (150 ms)</option>
+            <option value="70">Fast (70 ms)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btns">
+        <button id="b-send" class="primary">Send message</button>
+        <button id="b-leave">Leave chat</button>
+        <button id="b-return">Return to chat</button>
+        <button id="b-stop">Stop</button>
+        <button id="b-reset">Reset</button>
+      </div>
+
+      <div class="pills" id="pills">
+        <div class="pill"><span class="cap">You are</span><b id="p-where">in the chat</b></div>
+        <div class="pill"><span class="cap">Model</span><b id="p-model">idle</b></div>
+        <div class="pill"><span class="cap">Run in memory</span><b id="p-run">no</b></div>
+        <div class="pill"><span class="cap">Open connection</span><b id="p-conn">none</b></div>
+      </div>
+
+      <div class="rows">
+        <div class="row"><span class="cap">Model output, chunk by chunk</span><div class="cells" id="r-model"></div></div>
+        <div class="row"><span class="cap">Server memory, run.chunks</span><div class="cells" id="r-mem"></div></div>
+        <div class="row"><span class="cap">Browser, what the chat shows</span><div class="cells" id="r-view"></div></div>
+        <div class="row"><span class="cap">Database, saved by onEnd</span><div class="cells" id="r-db"></div></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--fg-dim)"></i>stored or produced</span>
+        <span><i style="background:var(--post)"></i>arrived on the POST connection</span>
+        <span><i style="background:var(--replay)"></i>replay from the GET connection</span>
+        <span><i style="background:var(--live)"></i>live from the GET connection</span>
+      </div>
+
+      <ol class="log" id="log" aria-live="polite" aria-label="Event log"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="limits">
+  <div class="prose">
+    <h2>Limits and open questions</h2>
+    <p>The table separates what I read in the library source from what I deduced and from what nobody has tried.</p>
+  </div>
+  <div class="table-wrap" style="margin-top:20px">
+    <table>
+      <thead><tr><th>Claim</th><th>Status</th><th>Basis</th></tr></thead>
+      <tbody>
+        <tr><td><code>useChat</code> calls <code>chat.stop()</code> on unmount or id change</td><td><span class="tag ok">Verified</span></td><td>Source of <code>@ai-sdk/react@4.0.177</code></td></tr>
+        <tr><td><code>createUIMessageStream</code> runs <code>execute</code> at creation and enqueues without backpressure</td><td><span class="tag ok">Verified</span></td><td>Source of <code>ai@7.0.173</code></td></tr>
+        <tr><td><code>consumeSseStream</code> receives one half of a <code>tee()</code></td><td><span class="tag ok">Verified</span></td><td>Source of <code>createUIMessageStreamResponse</code></td></tr>
+        <tr><td>Reconnect uses <code>GET {api}/{id}/stream</code>, and 204 means nothing to resume</td><td><span class="tag ok">Verified</span></td><td>Source of <code>DefaultChatTransport</code></td></tr>
+        <tr><td>Replay resets the message at the first <code>start</code> chunk and replaces by id</td><td><span class="tag ok">Verified</span></td><td>Source of <code>Chat</code> and <code>processUIMessageStream</code></td></tr>
+        <tr><td><code>onEnd</code> runs before the run is removed, so the database has the answer by then</td><td><span class="tag warn">Deduced</span></td><td>Reading the order of events, no test</td></tr>
+        <tr><td>Hono's Node adapter fires <code>request.signal</code> on disconnect</td><td><span class="tag warn">Assumed</span></td><td>Matches your symptoms, not checked</td></tr>
+        <tr><td>History response can overwrite an in-progress replay and flicker</td><td><span class="tag warn">Untested</span></td><td>From the SDK's write logic</td></tr>
+        <tr><td>Resuming a run that continues a message after a tool approval</td><td><span class="tag warn">Untested</span></td><td>The replay only holds that run's chunks, so earlier parts of the message may be missing until the end</td></tr>
+        <tr><td>The code in this page against your actual app</td><td><span class="tag warn">Not run</span></td><td>Only the simulation above was executed</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="prose" style="margin-top:20px">
+    <h3>Design limits</h3>
+    <ul>
+      <li><strong>Memory dies with the process.</strong> If the server restarts, runs in progress vanish and <code>onEnd</code> never runs for them. That is the price of not using a store like Redis.</li>
+      <li><strong>One process only.</strong> The <code>Map</code> is not shared. With several server instances a GET could reach one that has no run. That is the scenario Redis solves in the official docs.</li>
+      <li><strong>The buffer grows.</strong> It holds every chunk until the end. For a text answer this is small. For very long agent runs with large tool outputs you might cap it.</li>
+      <li><strong>Replay is always from the start.</strong> There is no offset. It is simple, and cheap for answers of this size. Protocols with <code>Last-Event-ID</code> can resume from a position if that ever matters.</li>
+      <li><strong>Deleting a running chat.</strong> <code>DELETE /chat/:id</code> should call <code>runs.get(id)?.abort.abort()</code> first, or the run keeps generating into a chat that no longer exists.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="bug">
+  <div class="prose">
+    <h2>The bug we hit</h2>
+    <p>The first run of this feature showed <em>"This chat is already generating a response."</em> on every message. The cause was one line that combined the creation of the run with the guard:</p>
+  </div>
+<pre><code>const run = runs.start(chatId); if (runs.get(chatId)) return c.json({ error: "..." }, 409);</code></pre>
+  <div class="prose">
+    <p><code>runs.start</code> stores the new run in the Map, so <code>runs.get(chatId)</code> on the next statement always finds it. Every request answered 409 right after creating a run that nobody ever consumed. That run was never ended, so every later request in that chat failed at the first guard as well. The fix is to remove the <code>if</code> from that line. The guard exists once, before the run is created. The server also has to be restarted to clear the orphaned run, because it lived in memory.</p>
+    <div class="note"><span class="cap">The general lesson</span>Anything you register in a shared structure needs a guaranteed way out, on every path, including early returns. Here the only way out is the <code>finally</code> after <code>consume</code>. Between <code>runs.start</code> and <code>createUIMessageStreamResponse</code> there should be no early return and nothing that can throw.</div>
+    <h3>Smaller review notes</h3>
+    <ul>
+      <li><code>generateId</code> is imported in <code>chat-routes.ts</code> and not used.</li>
+      <li>Add <code>encodeURIComponent</code> around <code>session.id</code> in the stop URL.</li>
+      <li>Rename <code>readers</code> to <code>subscribers</code> in <code>chat-runs.ts</code>.</li>
+      <li>Abort the run when a chat is deleted (see the limits section).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section id="misconceptions">
+  <div class="prose">
+    <h2>Common misunderstandings</h2>
+    <p>Each of these came up while working through the feature, and each sounds reasonable.</p>
+  </div>
+  <dl class="qa" style="margin-top:24px">
+    <div><dt>"A stream is only an object. If nobody reads it, the model does not run."</dt>
+      <dd>It depends on the producer. Some streams run only when pulled. <code>createUIMessageStream</code> starts producing the moment it is created and queues what nobody has read.</dd></div>
+    <div><dt>"Leaving the chat kills the generation because the connection drops."</dt>
+      <dd>The dropped connection is the trigger. The kill comes from the abort signal tied to the request and from the cancel that travels upstream. With both disarmed, a closed connection stops nothing.</dd></div>
+    <div><dt>"<code>pipeThrough</code> returns the HTTP response, with all the messages at once."</dt>
+      <dd>It returns another stream. <code>new Response(stream)</code> is what makes the HTTP response. The past arrives as a quick burst and the future arrives live, on one connection.</dd></div>
+    <div><dt>"A 204 on the stream makes the chat fetch its messages."</dt>
+      <dd>No. The messages request is your own hook and goes out independently, whatever the stream answers.</dd></div>
+    <div><dt>"The GET returns only what I missed."</dt>
+      <dd>It returns the whole answer in progress from chunk 1, because the new <code>Chat</code> object starts empty and the SDK rebuilds the message from the first chunk.</dd></div>
+    <div><dt>"Memory is a stop between the model and my browser."</dt>
+      <dd>It is a side copy. <code>consume</code> stores each chunk and pushes it to connected subscribers in the same step.</dd></div>
+    <div><dt>"The memory is cleared when I leave the chat."</dt>
+      <dd>Only the end of the generation clears it. Leaving removes just your own subscriber.</dd></div>
+    <div><dt>"Resume is on by default in <code>useChat</code>."</dt>
+      <dd>It is off. It works here because the option is <code>resume: true</code>.</dd></div>
+  </dl>
+</section>
+
+<!-- ============================================================ -->
+<section id="reference">
+  <div class="prose">
+    <h2>Glossary, file map, sources</h2>
+    <h3>Glossary</h3>
+  </div>
+  <dl class="gl" style="margin-top:12px">
+    <dt>chunk</dt><dd>One event in the stream, sent as one SSE message. Larger than a token in some cases and carrying no text in others.</dd>
+    <dt>token</dt><dd>A piece of text the model generates. A text chunk may hold several.</dd>
+    <dt>SSE</dt><dd>Server-sent events. A text format for streaming over HTTP: <code>data: {json}</code> then a blank line.</dd>
+    <dt>stream</dt><dd>An object with a queue and two ends, one for writing and one for reading.</dd>
+    <dt>controller</dt><dd>The handle for writing into a stream you created: <code>enqueue</code>, <code>close</code>, <code>error</code>.</dd>
+    <dt>reader</dt><dd>The handle for reading a stream: <code>read()</code> and <code>cancel()</code>.</dd>
+    <dt>backpressure</dt><dd>A slow consumer making a pull-based producer wait. It does not apply to <code>createUIMessageStream</code>.</dd>
+    <dt>tee</dt><dd>Splits one stream into two copies. The source is cancelled only when both copies are.</dd>
+    <dt>run</dt><dd>One generation in progress for one chat: an abort controller, a buffer and a set of subscribers.</dd>
+    <dt>subscriber</dt><dd>A connected GET request, represented by the controller of its stream.</dd>
+    <dt>replay</dt><dd>Sending the buffer from chunk 1 to a connection that arrives late.</dd>
+    <dt>abort signal</dt><dd>A flag an <code>AbortController</code> raises, which in-flight work watches in order to stop.</dd>
+  </dl>
+
+  <div class="prose">
+    <h3>File map</h3>
+  </div>
+  <div class="table-wrap" style="margin-top:12px">
+    <table>
+      <thead><tr><th>File</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td><code>apps/server/src/application/chat-runs.ts</code></td><td><code>ChatRun</code> and <code>ChatRuns</code>: buffer, subscribers, replay, abort.</td></tr>
+        <tr><td><code>apps/server/src/presentation/chat-routes.ts</code></td><td><code>POST /chat</code> (guard, run, tee hook), <code>GET /chat/:chatId/stream</code>, <code>POST /chat/:chatId/stop</code>.</td></tr>
+        <tr><td><code>apps/server/src/index.ts</code></td><td>Creates the <code>ChatRuns</code> instance and passes it to the routes.</td></tr>
+        <tr><td><code>apps/web/src/App.tsx</code></td><td><code>useChat({ resume: true })</code> and <code>stopGeneration</code>.</td></tr>
+        <tr><td><code>apps/web/src/lib/chat-session.ts</code></td><td><code>useChatHistory</code>, the independent request for saved messages.</td></tr>
+        <tr><td><code>apps/web/src/lib/event-log.ts</code></td><td>The transport and the dev panel log. Only requests through the transport appear in the panel.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="prose">
+    <h3>Sources</h3>
+    <ul>
+      <li><a href="https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-resume-streams" target="_blank" rel="noopener">AI SDK: Chatbot resume streams</a>, the official Redis-based design and the <code>resume</code> option.</li>
+      <li><a href="https://ai-sdk.dev/docs/troubleshooting/abort-breaks-resumable-streams" target="_blank" rel="noopener">AI SDK: Abort breaks resumable streams</a>, why Stop needs its own endpoint.</li>
+      <li><a href="https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-message-persistence" target="_blank" rel="noopener">AI SDK: Chatbot message persistence</a>, saving messages and finishing the stream when the client leaves.</li>
+      <li><a href="https://ai-sdk.dev/docs/advanced/stopping-streams" target="_blank" rel="noopener">AI SDK: Stopping streams</a>.</li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Streams_API" target="_blank" rel="noopener">MDN: Streams API</a> and <a href="https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream/tee" target="_blank" rel="noopener"><code>ReadableStream.tee()</code></a>.</li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events" target="_blank" rel="noopener">MDN: Using server-sent events</a>.</li>
+      <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortController" target="_blank" rel="noopener">MDN: AbortController</a>.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function () {
+  var N = 48;
+
+  /* The same class as in the article, plus an onChange hook for the page. */
+  class ChatRun {
+    constructor(abort, onChange) {
+      this.abort = abort || new AbortController();
+      this.chunks = [];
+      this.subscribers = new Set();
+      this.finished = false;
+      this.onChange = onChange;
+    }
+    async consume(stream) {
+      var reader = stream.getReader();
+      try {
+        for (;;) {
+          var r = await reader.read();
+          if (r.done) break;
+          this.chunks.push(r.value);
+          for (var c of this.subscribers) c.enqueue(r.value);
+          if (this.onChange) this.onChange();
+        }
+      } finally {
+        this.finished = true;
+        for (var c2 of this.subscribers) c2.close();
+        this.subscribers.clear();
+      }
+    }
+    subscribe() {
+      var self;
+      var run = this;
+      return new ReadableStream({
+        start: function (controller) {
+          self = controller;
+          for (var chunk of run.chunks) controller.enqueue(chunk);
+          if (run.finished) controller.close();
+          else run.subscribers.add(controller);
+        },
+        cancel: function () { run.subscribers.delete(self); }
+      });
+    }
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var sim = null;
+  var queued = false;
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; render(); });
+  }
+
+  class Sim {
+    constructor(mode, ms) {
+      this.mode = mode; this.ms = ms;
+      this.t0 = performance.now();
+      this.viewing = true; this.running = false; this.produced = 0;
+      this.run = null; this.conn = null; this.abort = null;
+      this.kinds = new Array(N).fill(null);
+      this.dbSaved = 0; this.disposed = false; this.logs = [];
+      this.log('Ready. Press "Send message" to start a generation.');
+    }
+    log(msg, tone) {
+      if (this.disposed) return;
+      this.logs.unshift({ t: ((performance.now() - this.t0) / 1000).toFixed(1), msg: msg, tone: tone || '' });
+      if (this.logs.length > 60) this.logs.pop();
+      schedule();
+    }
+    modelStream(signal) {
+      var sim = this, i = 0, timer = 0, ended = false;
+      function end(why) {
+        if (ended) return;
+        ended = true; clearInterval(timer);
+        sim.onModelEnd(i, why);
+      }
+      return new ReadableStream({
+        start: function (controller) {
+          timer = setInterval(function () {
+            if (sim.disposed) { end('disposed'); try { controller.close(); } catch (e) {} return; }
+            i++; sim.produced = i; controller.enqueue(i);
+            if (i >= N) { end('finished'); controller.close(); }
+            schedule();
+          }, sim.ms);
+          signal.addEventListener('abort', function () {
+            if (ended) return;
+            end('aborted');
+            try { controller.close(); } catch (e) {}
+          });
+        },
+        cancel: function () {
+          sim.log('model: its stream was cancelled, so nobody is reading it and generation stops', 'bad');
+          end('cancelled');
+        }
+      });
+    }
+    onModelEnd(i, why) {
+      if (this.disposed) return;
+      this.running = false; this.dbSaved = i;
+      if (why === 'finished') this.log('onEnd: the full answer (' + i + ' chunks) is saved to the database', 'ok');
+      else this.log('onEnd: the partial answer (' + i + ' of ' + N + ' chunks) is saved to the database. Generation ' + why, 'warn');
+    }
+    openConn(kind, stream, replayUntil) {
+      var self = this;
+      var reader = stream.getReader();
+      var conn = { kind: kind, reader: reader, open: true, replayUntil: replayUntil };
+      this.conn = conn;
+      (async function () {
+        try {
+          for (;;) {
+            var r = await reader.read();
+            if (r.done) break;
+            if (!conn.open || self.disposed) break;
+            self.kinds[r.value - 1] = kind === 'POST' ? 'post' : (r.value <= conn.replayUntil ? 'replay' : 'live');
+            schedule();
+          }
+        } catch (e) {}
+        if (conn.open && !self.disposed) {
+          conn.open = false;
+          if (self.conn === conn) self.conn = null;
+          self.log(kind + ' connection closed by the server because the stream ended');
+        }
+        schedule();
+      })();
+    }
+    send() {
+      if (!this.viewing) { this.log('You are in another chat. Return to the chat first.', 'warn'); return; }
+      if (this.running || this.run) { this.log('POST /chat returned 409: "This chat is already generating a response."', 'warn'); return; }
+      this.kinds.fill(null); this.produced = 0; this.dbSaved = 0; this.running = true;
+      var ac = new AbortController(); this.abort = ac;
+      var source = this.modelStream(ac.signal);
+      var self = this;
+      if (this.mode === 'coupled') {
+        this.log('POST /chat. The model starts and its output goes only to this response.');
+        this.openConn('POST', source, 0);
+      } else {
+        var run = new ChatRun(ac, schedule); this.run = run;
+        var pair = source.tee();
+        this.log('POST /chat. The model starts, a run is created and tee() splits the stream: copy 1 is this response, copy 2 goes to run.consume().');
+        run.consume(pair[1])
+          .catch(function (e) { self.log('run failed: ' + e, 'bad'); })
+          .finally(function () {
+            if (self.run === run) self.run = null;
+            self.log('run.consume() ended: subscribers closed, run removed from memory');
+            schedule();
+          });
+        this.openConn('POST', pair[0], 0);
+      }
+    }
+    leave() {
+      if (!this.viewing) return;
+      this.viewing = false;
+      var c = this.conn;
+      if (c) {
+        c.open = false; this.conn = null;
+        this.log('browser: ' + c.kind + ' connection closed (useChat cleanup calls chat.stop())', 'warn');
+        c.reader.cancel().catch(function () {});
+        if (this.mode === 'decoupled' && this.run) {
+          this.log('server: the response is gone, but run.consume() still reads the other copy. The model keeps going.', 'ok');
+        }
+      }
+      this.kinds.fill(null);
+      this.log('browser: you left. The Chat object and its in-memory messages are gone.');
+    }
+    ret() {
+      if (this.viewing) return;
+      this.viewing = true; this.kinds.fill(null);
+      this.log('browser: opened the chat. A new Chat object, empty. Two requests go out in parallel.');
+      if (this.dbSaved > 0) {
+        for (var k = 0; k < this.dbSaved; k++) this.kinds[k] = 'db';
+        this.log('GET /chats/:id/messages returned 200. The saved answer has ' + this.dbSaved + ' chunks.');
+      } else {
+        this.log('GET /chats/:id/messages returned 200. No assistant answer is saved yet.');
+      }
+      if (this.run) {
+        var n = this.run.chunks.length;
+        this.log('GET /chat/:id/stream returned 200. Replaying ' + n + ' chunks from the start, then following live.', 'ok');
+        this.openConn('GET', this.run.subscribe(), n);
+      } else {
+        this.log('GET /chat/:id/stream returned 204 No Content. Nothing is running.', 'warn');
+      }
+    }
+    stop() {
+      if (!this.running) return;
+      if (this.mode === 'decoupled') {
+        this.log('POST /chat/:id/stop calls run.abort.abort(), so the model call is cancelled', 'warn');
+        this.abort.abort();
+      } else if (this.conn) {
+        this.log('Stop closes the connection, which also stops the model', 'warn');
+        var c = this.conn; c.open = false; this.conn = null;
+        c.reader.cancel().catch(function () {});
+      }
+    }
+    dispose() {
+      this.disposed = true;
+      try { if (this.abort) this.abort.abort(); } catch (e) {}
+      if (this.conn) { this.conn.open = false; this.conn.reader.cancel().catch(function () {}); }
+    }
+  }
+
+  /* ---------- rendering ---------- */
+  function buildRow(id) {
+    var el = $(id); var cells = [];
+    for (var i = 0; i < N; i++) { var s = document.createElement('span'); s.className = 'cell'; el.appendChild(s); cells.push(s); }
+    return cells;
+  }
+  var rowModel = buildRow('r-model'), rowMem = buildRow('r-mem'), rowView = buildRow('r-view'), rowDb = buildRow('r-db');
+
+  function render() {
+    var s = sim; if (!s) return;
+    for (var i = 0; i < N; i++) {
+      rowModel[i].className = 'cell' + (i < s.produced ? ' on' : '');
+      rowMem[i].className = 'cell' + (s.run && i < s.run.chunks.length ? ' on' : '');
+      rowView[i].className = 'cell' + (s.kinds[i] ? ' ' + s.kinds[i] : '');
+      rowDb[i].className = 'cell' + (i < s.dbSaved ? ' on' : '');
+    }
+    $('p-where').textContent = s.viewing ? 'in this chat' : 'in another chat';
+    $('p-model').textContent = s.running ? 'generating ' + s.produced + ' of ' + N
+      : (s.produced === 0 ? 'idle' : (s.produced >= N ? 'finished' : 'stopped at ' + s.produced));
+    $('p-run').textContent = s.mode === 'coupled' ? 'not used in this design'
+      : (s.run ? 'yes, ' + s.run.chunks.length + ' chunks, ' + s.run.subscribers.size + ' subscribers' : 'no');
+    $('p-conn').textContent = s.conn ? s.conn.kind + ' open' : 'none';
+    $('b-send').disabled = !s.viewing;
+    $('b-leave').disabled = !s.viewing;
+    $('b-return').disabled = s.viewing;
+    $('b-stop').disabled = !s.running;
+    var log = $('log'); log.textContent = '';
+    s.logs.forEach(function (l) {
+      var li = document.createElement('li');
+      var t = document.createElement('span'); t.className = 't'; t.textContent = l.t + 's';
+      var m = document.createElement('span'); if (l.tone) m.className = l.tone; m.textContent = l.msg;
+      li.appendChild(t); li.appendChild(m); log.appendChild(li);
+    });
+  }
+
+  function currentMode() { return document.querySelector('input[name="mode"]:checked').value; }
+  function reset() {
+    if (sim) sim.dispose();
+    sim = new Sim(currentMode(), Number($('speed').value));
+    render();
+  }
+
+  $('b-send').addEventListener('click', function () { sim.send(); });
+  $('b-leave').addEventListener('click', function () { sim.leave(); });
+  $('b-return').addEventListener('click', function () { sim.ret(); });
+  $('b-stop').addEventListener('click', function () { sim.stop(); });
+  $('b-reset').addEventListener('click', reset);
+  $('speed').addEventListener('change', reset);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="mode"]'), function (r) { r.addEventListener('change', reset); });
+
+  reset();
+})();
+</script>
