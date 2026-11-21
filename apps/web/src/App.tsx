@@ -1,7 +1,7 @@
 import { useChat } from '@ai-sdk/react'
 import { lastAssistantMessageIsCompleteWithApprovalResponses } from 'ai'
 import { ArrowUpIcon, BracesIcon, BrainIcon, PanelLeftIcon, SquarePenIcon, SquareIcon } from 'lucide-react'
-import { useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { AssistantResponse } from '@/components/assistant-response'
 import { ChatSidebar, useChatSidebar } from '@/components/chat-sidebar'
 import { calculateContext, ContextRing } from '@/components/context-ring'
@@ -63,14 +63,18 @@ export default function App() {
   const history = useChatHistory(session.savedId, setMessages)
   const busy = status === 'submitted' || status === 'streaming'
 
-  function submit(e?: FormEvent) {
-    e?.preventDefault()
+  function send() {
     const text = input.trim()
     if (!text || busy || history.loading || !requestBody) return
     session.persist()
     // Sent per request, so you can switch model mid-conversation.
     sendMessage({ text }, { body: requestBody })
     setInput('')
+  }
+
+  function submit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault()
+    send()
   }
 
   function stopGeneration() {
@@ -84,7 +88,10 @@ export default function App() {
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e)
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault()
+      send()
+    }
   }
 
   const composer = (
@@ -129,6 +136,7 @@ export default function App() {
       </InputGroup>
     </form>
   )
+
   return (
     <div className="flex h-dvh">
       {sidebarOpen && (
