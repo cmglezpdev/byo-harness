@@ -1,4 +1,4 @@
-import { createAgentUIStream, createUIMessageStream, createUIMessageStreamResponse, createIdGenerator, type FinishReason, type ToolLoopAgent, type ToolSet } from "ai";
+import { createAgentUIStream, createUIMessageStream, createUIMessageStreamResponse, createIdGenerator, type FinishReason, type ToolLoopAgent, type ToolSet, UI_MESSAGE_STREAM_HEADERS } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ChatAgent } from "../application/chat-agent.ts";
@@ -8,6 +8,7 @@ import type { ChatRepository } from "../domain/chat.ts";
 import { EFFORTS, findModel, MODELS } from "../domain/models.ts";
 import { PERMISSION_MODES } from "../domain/permissions.ts";
 import { summarizeUsage, summarizeTurnUsage, type TurnUsage } from "../domain/usage.ts";
+import { ChatRuns } from "../application/chat-runs.ts";
 
 // The web client sends the chat id, the per-request settings, and one action (see chat-turn.ts).
 const chatRequestSchema = z
@@ -26,6 +27,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
   agent: ToolLoopAgent<Parameters<ChatAgent["stream"]>[0]["options"], TOOLS>,
   chats: ChatRepository,
   generateTitle: typeof generateChatTitle,
+  runs = new ChatRuns(),
 ) {
   return new Hono()
     .get("/models", (c) => c.json(MODELS))
@@ -34,6 +36,17 @@ export function chatRoutes<TOOLS extends ToolSet>(
       const chatId = c.req.param("chatId");
       if (!(await chats.getChat(chatId))) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
       return c.json(await chats.loadMessages(chatId));
+    })
+    .get("/chat/:chatId/stream", async (c) => {
+      const run = runs.get(c.req.param("chatId"));
+      if(!run) return c.body(null, 204); // nothing running: the client falls back to the saved history
+      return new Response(run.subscribe().pipeThrough(new TextEncoderStream()), {
+        headers: UI_MESSAGE_STREAM_HEADERS
+      })
+    })
+    .post("/chat/:chatId/stop", async (c) => {
+      runs.get(c.req.param("chatId"))?.abort.abort();
+      return c.json({ ok: true });
     })
     .post("/chat", async (c) => {
       const parsed = chatRequestSchema.safeParse(await c.req.json());
@@ -45,6 +58,9 @@ export function chatRoutes<TOOLS extends ToolSet>(
       if (!model.efforts.includes(effort)) {
         return c.json({ error: `${model.label} doesn't support effort "${effort}"` }, 400);
       }
+
+      // A chat you come back to starts as "ready" until the resume answers; don't allow a second run.
+      if (runs.get(chatId)) return c.json({ error: "This chat is already generating a response." }, 409);
 
       // Only a user message may start a chat; approvals answer something already stored.
       const chat = await chats.getChat(chatId);
@@ -58,6 +74,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
       // Saved before the model runs, so a failed or aborted stream doesn't lose what the user did.
       await chats.saveMessages(chatId, [turn.changed]);
 
+      const run = runs.start(chatId);
       const steps: { finishReason: FinishReason; usage: TurnUsage }[] = [];
       const stream = createUIMessageStream({
         onError: (error) => (error instanceof Error ? error.message : String(error)),
@@ -67,7 +84,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
             agent,
             uiMessages: turn.messages,
             options: { model: model.id, effort, permissionMode },
-            abortSignal: c.req.raw.signal,
+            abortSignal: run.abort.signal,
             generateMessageId,
             // Attached to the assistant message: which model answered, and what the turn cost.
             messageMetadata: ({ part }) => {
@@ -103,22 +120,31 @@ export function chatRoutes<TOOLS extends ToolSet>(
             try {
               const title = await generateTitle({
                 message: action.message.parts.map((part) => part.text).join("\n"),
-                abortSignal: c.req.raw.signal,
+                abortSignal: run.abort.signal,
               });
               await chats.renameChat(chatId, title);
               writer.write({ type: "data-chat-title", data: { chatId, title }, transient: true });
             } catch (error) {
-              if (!c.req.raw.signal.aborted) console.error(`Couldn't generate the title of chat ${chatId}:`, error);
+              if (!run.abort.signal.aborted) console.error(`Couldn't generate the title of chat ${chatId}:`, error);
             }
           }
         },
       });
-      return createUIMessageStreamResponse({ stream });
+      return createUIMessageStreamResponse({ 
+        stream,
+        async consumeSseStream({ stream }) {
+          void run
+            .consume(stream)
+            .catch((error) => { console.error(`Run of chat ${chatId} failed:`, error); })
+            .finally(() => runs.end(chatId, run));
+        },
+      });
     })
     .delete("/chat/:chatId", async (c) => {
       const chatId = c.req.param("chatId");
       if (!(await chats.getChat(chatId))) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
       await chats.deleteChat(chatId);
+      runs.get(chatId)?.abort.abort();
       return c.json({ success: true });
     });
 }

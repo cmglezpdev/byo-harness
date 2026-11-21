@@ -48,6 +48,7 @@ export default function App() {
   const { messages, setMessages, sendMessage, addToolApprovalResponse, status, stop, error } = useChat<ChatMessage>({
     id: session.id,
     transport,
+    resume: true, // Resume the chat when the page is reloaded
     // Once every pending approval in the last message is answered, resend so the agent continues.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     onData: (part) => {
@@ -70,6 +71,11 @@ export default function App() {
     // Sent per request, so you can switch model mid-conversation.
     sendMessage({ text }, { body: requestBody })
     setInput('')
+  }
+
+  function stopGeneration() {
+    void fetch(`/api/chat/${session.id}/stop`, { method: 'POST' });
+    stop(); // closes this tab's connection; the server aborts through the endpoint
   }
 
   // Deleting the chat that's open leaves you on a fresh one instead of on a chat that no longer exists.
@@ -105,7 +111,7 @@ export default function App() {
             />
           )}
           {busy ? (
-            <InputGroupButton size="icon-sm" variant="default" onClick={() => stop()} aria-label="Stop">
+            <InputGroupButton size="icon-sm" variant="default" onClick={stopGeneration} aria-label="Stop">
               <SquareIcon />
             </InputGroupButton>
           ) : (

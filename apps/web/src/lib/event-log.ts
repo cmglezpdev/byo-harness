@@ -103,6 +103,7 @@ const loggingFetch: typeof fetch = async (input, init) => {
 // Every request and chunk also goes into the dev panel's log.
 export function createLoggingTransport<M extends UIMessage>() {
   return new DefaultChatTransport<M>({
+    resumeStreamIsReplay: true,
     fetch: loggingFetch,
     // `body` is what sendMessage / addToolApprovalResponse passed: model, effort, permission mode.
     prepareSendMessagesRequest: ({ id, messages, body, trigger }) => ({
