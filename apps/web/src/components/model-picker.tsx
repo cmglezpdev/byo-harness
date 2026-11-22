@@ -1,14 +1,9 @@
 import { BrainIcon, CheckIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import type { Effort, ModelInfo } from '@/lib/models'
+import { modelEffort, type Effort, type ModelChoice, type ModelInfo } from '@/lib/models'
 import { ProviderIcon } from '@/lib/provider-icons'
 import { cn } from '@/lib/utils'
-
-export interface ModelChoice {
-  model: string
-  effort: Effort
-}
 
 export const EFFORT_LABELS: Record<Effort, string> = {
   none: 'None',
@@ -18,38 +13,6 @@ export const EFFORT_LABELS: Record<Effort, string> = {
   high: 'High',
   xhigh: 'Extra High',
   max: 'Max',
-}
-
-const STORAGE_KEY = 'model-choice'
-
-function load(): Partial<ModelChoice> {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-  } catch {
-    return {}
-  }
-}
-
-/** Keeps a valid model + effort pair, remembered across reloads. */
-export function useModelChoice(models: ModelInfo[]) {
-  const [saved, setSaved] = useState(load)
-
-  const current = models.find((m) => m.id === saved.model) ?? models[0]
-  const effort =
-    current && saved.effort && current.efforts.includes(saved.effort) ? saved.effort : current?.defaultEffort
-
-  useEffect(() => {
-    if (!current || !effort) return
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ model: current.id, effort }))
-    } catch {}
-  }, [current, effort])
-
-  return {
-    current,
-    effort,
-    setChoice: (next: Partial<ModelChoice>) => setSaved((s) => ({ ...s, ...next })),
-  }
 }
 
 /**
@@ -66,7 +29,7 @@ export function ModelPicker({
   models: ModelInfo[]
   current: ModelInfo
   effort: Effort
-  onChange: (next: Partial<ModelChoice>) => void
+  onChange: (next: ModelChoice) => void
   footer?: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -128,7 +91,7 @@ export function ModelPicker({
                       type="button"
                       role="option"
                       aria-selected={selected}
-                      onClick={() => onChange({ model: m.id })}
+                      onClick={() => onChange({ model: m.id, effort: modelEffort(m, effort) })}
                       className={cn(
                         'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted',
                         selected && 'bg-muted',
@@ -167,7 +130,7 @@ export function ModelPicker({
                     role="option"
                     aria-selected={e === effort}
                     onClick={() => {
-                      onChange({ effort: e })
+                      onChange({ model: current.id, effort: e })
                       setOpen(false)
                     }}
                     className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted"

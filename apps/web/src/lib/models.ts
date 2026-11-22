@@ -14,6 +14,11 @@ export interface ModelInfo {
   contextWindow: number
 }
 
+export interface ModelChoice {
+  model: string
+  effort: Effort
+}
+
 export interface TurnUsage {
   inputTokens: number
   noCacheTokens: number
@@ -39,6 +44,30 @@ export type ChatData = {
 }
 
 export type ChatMessage = UIMessage<ChatMetadata, ChatData>
+
+export type ModelHandoff = { from: string; to: string }
+
+export function getChatModelHistory(messages: ChatMessage[]) {
+  let latest: { model: string; effort?: Effort } | undefined
+  const handoffs = new Map<string, ModelHandoff>()
+
+  for (const [index, message] of messages.entries()) {
+    if (message.role !== 'assistant' || !message.metadata?.model) continue
+    const { model, effort } = message.metadata
+    if (latest && latest.model !== model) {
+      const previous = messages[index - 1]
+      const turnStart = previous?.role === 'user' ? previous : message
+      handoffs.set(turnStart.id, { from: latest.model, to: model })
+    }
+    latest = { model, effort }
+  }
+
+  return { latest, handoffs }
+}
+
+export function modelEffort(model: ModelInfo, effort?: Effort): Effort {
+  return effort && model.efforts.includes(effort) ? effort : model.defaultEffort
+}
 
 export function useModels() {
   const [models, setModels] = useState<ModelInfo[]>([])

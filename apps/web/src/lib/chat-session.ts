@@ -45,6 +45,7 @@ export function useChatHistory<M extends UIMessage>(
   setMessages: (messages: M[]) => void,
 ) {
   const [result, setResult] = useState<{ id: string; error?: string } | null>(null)
+  if (result && result.id !== savedId) setResult(null)
 
   useEffect(() => {
     if (savedId === null) return
@@ -56,6 +57,7 @@ export function useChatHistory<M extends UIMessage>(
         return (await res.json()) as M[]
       })
       .then((messages) => {
+        if (controller.signal.aborted) return
         setMessages(messages)
         setResult({ id: savedId })
       })

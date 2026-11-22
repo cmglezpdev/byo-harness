@@ -4,9 +4,10 @@ import { ArrowUpIcon, BracesIcon, BrainIcon, PanelLeftIcon, SquarePenIcon, Squar
 import { useState, type KeyboardEvent, type SubmitEvent } from 'react'
 import { AssistantResponse } from '@/components/assistant-response'
 import { ChatSidebar, useChatSidebar } from '@/components/chat-sidebar'
+import { ContextHandoff } from '@/components/context-handoff'
 import { calculateContext, ContextRing } from '@/components/context-ring'
 import { DevPanel, useDevPanel } from '@/components/dev-panel'
-import { ModelPicker, useModelChoice } from '@/components/model-picker'
+import { ModelPicker } from '@/components/model-picker'
 import { PermissionPicker } from '@/components/permission-picker'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { UsageFooter } from '@/components/usage-footer'
@@ -29,7 +30,7 @@ import {
 } from '@/components/ui/message-scroller'
 import { useChatList } from '@/lib/chat-list'
 import { useChatHistory, useChatSession } from '@/lib/chat-session'
-import { useModels, type ChatMessage } from '@/lib/models'
+import { getChatModelHistory, modelEffort, useModels, type ChatMessage, type ModelChoice } from '@/lib/models'
 import { createLoggingTransport } from '@/lib/event-log'
 import { usePermissionMode } from '@/lib/permissions'
 
@@ -39,7 +40,6 @@ const transport = createLoggingTransport<ChatMessage>()
 
 export default function App() {
   const { models, error: modelsError } = useModels()
-  const { current, effort, setChoice } = useModelChoice(models)
   const [permissionMode, setPermissionMode] = usePermissionMode()
   const session = useChatSession()
   const chatList = useChatList()
@@ -57,11 +57,27 @@ export default function App() {
     // The server saved the turn by now: a new chat shows up, an active one moves to the top.
     onFinish: () => void chatList.refresh(),
   })
-  const requestBody = current && effort ? { model: current.id, effort, permissionMode } : undefined
   const [input, setInput] = useState('')
   const [devOpen, toggleDev] = useDevPanel()
+  const [selection, setSelection] = useState<{ chatId: string; choice: ModelChoice } | null>(null)
   const history = useChatHistory(session.savedId, setMessages)
   const busy = status === 'submitted' || status === 'streaming'
+
+  const selected = selection?.chatId === session.id ? selection.choice : undefined
+  if (selection && !selected) setSelection(null)
+
+  const { latest, handoffs } = getChatModelHistory(messages)
+  const choice = selected ?? latest
+  const current = models.find((model) => model.id === choice?.model) ?? models[0]
+  const effort = current && modelEffort(current, choice?.model === current.id ? choice?.effort : undefined)
+  const requestBody = current && effort ? { model: current.id, effort, permissionMode } : undefined
+  const pendingHandoff = !busy && latest && current && latest.model !== current.id
+    ? { from: latest.model, to: current.id }
+    : undefined
+  const lastModel = models.find((model) => model.id === latest?.model)
+  const approvalBody = lastModel
+    ? { model: lastModel.id, effort: modelEffort(lastModel, latest?.effort), permissionMode }
+    : requestBody
 
   function send() {
     const text = input.trim()
@@ -113,7 +129,7 @@ export default function App() {
               models={models}
               current={current}
               effort={effort}
-              onChange={setChoice}
+              onChange={(choice) => setSelection({ chatId: session.id, choice })}
               footer={<PermissionPicker mode={permissionMode} onChange={setPermissionMode} />}
             />
           )}
@@ -198,8 +214,14 @@ export default function App() {
                     {messages.map((message, i) => {
                       const isLast = i === messages.length - 1
                       const streaming = isLast && status === 'streaming'
+                      const handoff = handoffs.get(message.id)
                       return (
                         <MessageScrollerItem key={message.id} messageId={message.id} scrollAnchor={isLast}>
+                          {handoff && (
+                            <div className="mb-4">
+                              <ContextHandoff handoff={handoff} models={models} />
+                            </div>
+                          )}
                           {message.role === 'user' ? (
                             <Message align="end">
                               <MessageContent>
@@ -217,7 +239,7 @@ export default function App() {
                                   message={message}
                                   status={isLast ? status : 'ready'}
                                   onApprovalResponse={(response) =>
-                                    addToolApprovalResponse({ ...response, options: { body: requestBody } })
+                                    addToolApprovalResponse({ ...response, options: { body: approvalBody } })
                                   }
                                 />
 
@@ -244,6 +266,7 @@ export default function App() {
               </MessageScroller>
             </MessageScrollerProvider>
 
+            {pendingHandoff && <ContextHandoff handoff={pendingHandoff} models={models} pending />}
             {composer}
           </>
         )}
