@@ -1,4 +1,9 @@
-import { createAgentUIStream, createUIMessageStream, createUIMessageStreamResponse, createIdGenerator, type FinishReason, type ToolLoopAgent, type ToolSet, UI_MESSAGE_STREAM_HEADERS } from "ai";
+import {
+  createAgentUIStream, createUIMessageStream,
+  createUIMessageStreamResponse, createIdGenerator,
+  type FinishReason, type ToolLoopAgent, type ToolSet,
+  UI_MESSAGE_STREAM_HEADERS
+} from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ChatAgent } from "../application/chat-agent.ts";
@@ -39,7 +44,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
     })
     .get("/chat/:chatId/stream", async (c) => {
       const run = runs.get(c.req.param("chatId"));
-      if(!run) return c.body(null, 204); // nothing running: the client falls back to the saved history
+      if (!run) return c.body(null, 204); // nothing running: the client falls back to the saved history
       return new Response(run.subscribe().pipeThrough(new TextEncoderStream()), {
         headers: UI_MESSAGE_STREAM_HEADERS
       })
@@ -130,7 +135,7 @@ export function chatRoutes<TOOLS extends ToolSet>(
           }
         },
       });
-      return createUIMessageStreamResponse({ 
+      return createUIMessageStreamResponse({
         stream,
         async consumeSseStream({ stream }) {
           void run
