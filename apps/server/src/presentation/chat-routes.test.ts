@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { isToolUIPart, ToolLoopAgent, type UIMessage } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { z } from 'zod';
+import type { generateChatTitle } from '../application/chat-title.ts';
 import { DEFAULT_MODEL, EFFORTS } from '../domain/models.ts';
 import { PERMISSION_MODES } from '../domain/permissions.ts';
 import { createChatRepository } from '../infrastructure/db/chat-repository.ts';
 import { openDatabase } from '../infrastructure/db/client.ts';
 import { chatRoutes } from './chat-routes.ts';
 
-const keepMessageTitle = async ({ message }: { message: string }) => message;
+const keepMessageTitle: typeof generateChatTitle = async ({ transcript }) => transcript.replace(/^user: /, '');
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -52,15 +53,109 @@ const titleRequest = (messageId = 'user') => ({
   }),
 });
 
+const chatPatch = (body: string) => ({
+  method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body,
+});
+
+test('PATCH updates chat settings and preserves the history through archive and restore', async () => {
+  const chats = createChatRepository(openDatabase(':memory:'));
+  const message: UIMessage = { id: 'user', role: 'user', parts: [{ type: 'text', text: 'Hi there' }] };
+  await chats.saveMessages('chat', [message]);
+  const routes = chatRoutes(titleTestAgent(Promise.resolve()), chats, keepMessageTitle);
+
+  const archived = await routes.request('/chats/chat', chatPatch('{"archived":true,"title":"  New title  "}'));
+  assert.equal(archived.status, 200);
+  const saved = z.strictObject({
+    id: z.string(),
+    title: z.string(),
+    archivedAt: z.iso.datetime(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  }).parse(await archived.json());
+  assert.equal(saved.title, 'New title');
+  const listed = await routes.request('/chats');
+  assert.deepEqual(await listed.json(), [saved]);
+  const repeated = await routes.request('/chats/chat', chatPatch('{"archived":true}'));
+  assert.equal(repeated.status, 200);
+  assert.deepEqual(await repeated.json(), saved);
+  assert.deepEqual(await (await routes.request('/chats/chat/messages')).json(), [message]);
+
+  const restored = await routes.request('/chats/chat', chatPatch('{"archived":false}'));
+  assert.equal(restored.status, 200);
+  assert.partialDeepStrictEqual(await restored.json(), { archivedAt: null, title: 'New title' });
+  assert.deepEqual(await (await routes.request('/chats/chat/messages')).json(), [message]);
+
+  for (const body of ['{', '{}', '{"title":" "}', '{"archived":"true"}', '{"title":"Other","unknown":true}']) {
+    const invalid = await routes.request('/chats/chat', chatPatch(body));
+    assert.equal(invalid.status, 400, body);
+  }
+  assert.equal((await chats.getChat('chat'))?.title, 'New title');
+  assert.equal((await routes.request('/chats/missing', chatPatch('{"archived":true}'))).status, 404);
+});
+
+test('regeneration sends the full conversation text in order and persists the returned title', async () => {
+  const chats = createChatRepository(openDatabase(':memory:'));
+  const toolPart = { type: 'tool-lookup', toolCallId: 'call-1', state: 'output-available', input: 'private input', output: 'private output' } satisfies UIMessage['parts'][number];
+  await chats.saveMessages('no-text', [{ id: 'a1', role: 'assistant', parts: [toolPart] }]);
+  await chats.saveMessages('chat', [
+    { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'Hello' }] },
+    { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'Hola' }] },
+    { id: 'u2', role: 'user', parts: [{ type: 'text', text: 'Revisemos' }, { type: 'text', text: 'la migración de SQLite' }] },
+    { id: 'a2', role: 'assistant', parts: [toolPart, { type: 'reasoning', text: 'Private reasoning' }, { type: 'text', text: 'Hay que conservar el historial.' }] },
+  ]);
+  const routes = chatRoutes(titleTestAgent(Promise.resolve()), chats, async ({ transcript }) => {
+    assert.equal(transcript, [
+      'user: Hello',
+      'assistant: Hola',
+      'user: Revisemos la migración de SQLite',
+      'assistant: Hay que conservar el historial.',
+    ].join('\n'));
+    return 'Migración de SQLite';
+  });
+
+  const response = await routes.request('/chats/chat/title/regenerate', { method: 'POST' });
+  assert.equal(response.status, 200);
+  assert.partialDeepStrictEqual(await response.json(), { title: 'Migración de SQLite' });
+  assert.equal((await chats.getChat('chat'))?.title, 'Migración de SQLite');
+  assert.equal((await routes.request('/chats/no-text/title/regenerate', { method: 'POST' })).status, 409);
+  assert.equal((await routes.request('/chats/missing/title/regenerate', { method: 'POST' })).status, 404);
+});
+
+for (const initial of [true, false]) {
+  test(`a manual title wins over pending ${initial ? 'initial generation' : 'regeneration'}`, { timeout: 3000 }, async () => {
+    const chats = createChatRepository(openDatabase(':memory:'));
+    if (!initial) await chats.saveMessages('chat', [{ id: 'user', role: 'user', parts: [{ type: 'text', text: 'Hi there' }] }]);
+    const started = deferred<void>();
+    const result = deferred<string>();
+    const routes = chatRoutes(titleTestAgent(Promise.resolve()), chats, async () => {
+      started.resolve();
+      return result.promise;
+    });
+
+    const generating = initial
+      ? routes.request('/chat', titleRequest())
+      : routes.request('/chats/chat/title/regenerate', { method: 'POST' });
+    await started.promise;
+    const manualTitle = 'My manual title';
+    const rename = await routes.request('/chats/chat', chatPatch(JSON.stringify({ title: manualTitle })));
+    assert.equal(rename.status, 200);
+    result.resolve('Generated title');
+    const response = await generating;
+    if (initial) assert.ok(!(await response.text()).includes('data-chat-title'));
+    else assert.equal(response.status, 409);
+    assert.equal((await chats.getChat('chat'))?.title, manualTitle);
+  });
+}
+
 for (const titleFirst of [true, false]) {
   test(`title is persisted and delivered when ${titleFirst ? 'title' : 'answer'} finishes first`, { timeout: 3000 }, async () => {
     const answer = deferred<void>();
     const title = deferred<string>();
     const chats = createChatRepository(openDatabase(':memory:'));
     let titleCalls = 0;
-    const routes = chatRoutes(titleTestAgent(answer.promise), chats, async ({ message }) => {
+    const routes = chatRoutes(titleTestAgent(answer.promise), chats, async ({ transcript }) => {
       titleCalls++;
-      assert.equal(message, 'Hi there');
+      assert.equal(transcript, 'user: Hi there');
       return title.promise;
     });
     const response = await routes.request('/chat', titleRequest());
@@ -111,7 +206,7 @@ for (const failure of ['generation', 'persistence']) {
   test(`title ${failure} failure keeps the provisional title and assistant response`, async (t) => {
     t.mock.method(console, 'error', () => {});
     const chats = createChatRepository(openDatabase(':memory:'));
-    if (failure === 'persistence') t.mock.method(chats, 'renameChat', async () => { throw new Error('DB unavailable'); });
+    if (failure === 'persistence') t.mock.method(chats, 'setTitleIfUnchanged', async () => { throw new Error('DB unavailable'); });
     const routes = chatRoutes(titleTestAgent(Promise.resolve()), chats, async () => {
       if (failure === 'generation') throw new Error('Provider unavailable');
       return 'Friendly greeting';

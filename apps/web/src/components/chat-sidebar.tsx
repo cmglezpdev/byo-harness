@@ -1,7 +1,8 @@
-import { EllipsisIcon, SquarePenIcon, Trash2Icon, XIcon } from 'lucide-react'
-import { type CSSProperties, type PointerEvent, useState } from 'react'
+import { ArchiveIcon, ArchiveRestoreIcon, ChevronRightIcon, EllipsisIcon, LoaderCircleIcon, PencilIcon, RefreshCwIcon, SquarePenIcon, Trash2Icon, XIcon } from 'lucide-react'
+import { type CSSProperties, type PointerEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import type { ChatSummary } from '@/lib/chat-list'
+import { Input } from '@/components/ui/input'
+import { MAX_CHAT_TITLE_LENGTH, type ChatSummary } from '@/lib/chat-list'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { drag, MIN_CHAT_WIDTH, useStored } from '@/lib/panel'
 import { cn } from '@/lib/utils'
@@ -21,12 +22,17 @@ type Props = {
   onSelect: (id: string) => void
   onNew: () => void
   onDelete: (id: string) => void
+  onRename: (id: string, title: string) => Promise<boolean>
+  onArchive: (id: string, archived: boolean) => Promise<boolean>
+  onRegenerateTitle: (id: string) => Promise<boolean>
   onClose: () => void
 }
 
-// Left-side panel: every saved chat, newest activity first. Clicking one opens it.
-export function ChatSidebar({ chats, activeId, error, onSelect, onNew, onDelete, onClose }: Props) {
+export function ChatSidebar({ chats, activeId, error, onSelect, onNew, onDelete, onRename, onArchive, onRegenerateTitle, onClose }: Props) {
   const [width, setWidth] = useStored('chatSidebar.width', 260)
+  const [archivedOpen, setArchivedOpen] = useState(false)
+  const active = chats.filter((chat) => chat.archivedAt === null)
+  const archived = chats.filter((chat) => chat.archivedAt !== null)
 
   function resizeWidth(e: PointerEvent) {
     drag(e, 'col-resize', (ev) => {
@@ -39,6 +45,34 @@ export function ChatSidebar({ chats, activeId, error, onSelect, onNew, onDelete,
   function select(id: string) {
     onSelect(id)
     if (window.matchMedia('(max-width: 767px)').matches) onClose()
+  }
+
+  function row(chat: ChatSummary) {
+    const isArchived = chat.archivedAt !== null
+    return (
+      <li key={chat.id} className="group/chat relative">
+        <button
+          type="button"
+          onClick={() => select(chat.id)}
+          aria-current={chat.id === activeId ? 'page' : undefined}
+          title={chat.title ?? undefined}
+          className={cn(
+            'w-full truncate rounded-md py-1.5 pr-8 pl-2 text-left text-sm transition-colors hover:bg-muted',
+            chat.id === activeId && 'bg-muted font-medium',
+          )}
+        >
+          {chat.title || 'Untitled chat'}
+        </button>
+        <ChatMenu
+          title={chat.title}
+          archived={isArchived}
+          onRename={(title) => onRename(chat.id, title)}
+          onArchive={() => onArchive(chat.id, !isArchived)}
+          onRegenerateTitle={() => onRegenerateTitle(chat.id)}
+          onDelete={() => onDelete(chat.id)}
+        />
+      </li>
+    )
   }
 
   return (
@@ -66,58 +100,105 @@ export function ChatSidebar({ chats, activeId, error, onSelect, onNew, onDelete,
       </header>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Chats">
-        {error && <p className="px-2 py-1 text-sm text-destructive">{error}</p>}
-        {chats.length === 0 && !error && (
-          <p className="px-2 py-1 text-sm text-muted-foreground">No chats yet.</p>
+        {error && <p role="alert" className="px-2 py-1 text-sm text-destructive">{error}</p>}
+        {active.length === 0 && !error && <p className="px-2 py-1 text-sm text-muted-foreground">No chats yet.</p>}
+        <ul className="flex flex-col gap-0.5">{active.map(row)}</ul>
+
+        {archived.length > 0 && (
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={() => setArchivedOpen((open) => !open)}
+              aria-expanded={archivedOpen}
+              className="flex w-full items-center gap-1 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <ChevronRightIcon className={cn('size-3.5 transition-transform', archivedOpen && 'rotate-90')} />
+              Archived ({archived.length})
+            </button>
+            {archivedOpen && <ul className="flex flex-col gap-0.5">{archived.map(row)}</ul>}
+          </div>
         )}
-        <ul className="flex flex-col gap-0.5">
-          {chats.map((chat) => (
-            <li key={chat.id} className="group/chat relative">
-              <button
-                type="button"
-                onClick={() => select(chat.id)}
-                aria-current={chat.id === activeId ? 'page' : undefined}
-                title={chat.title ?? undefined}
-                className={cn(
-                  'w-full truncate rounded-md py-1.5 pr-8 pl-2 text-left text-sm transition-colors hover:bg-muted',
-                  chat.id === activeId && 'bg-muted font-medium',
-                )}
-              >
-                {chat.title || 'Untitled chat'}
-              </button>
-              <ChatMenu title={chat.title || 'Untitled chat'} onDelete={() => onDelete(chat.id)} />
-            </li>
-          ))}
-        </ul>
       </nav>
     </aside>
   )
 }
 
-// The three dots at the end of a row. Hidden until hover on desktop; always there on touch screens.
-function ChatMenu({ title, onDelete }: { title: string; onDelete: () => void }) {
+type ChatMenuProps = {
+  title: string | null
+  archived: boolean
+  onRename: (title: string) => Promise<boolean>
+  onArchive: () => Promise<boolean>
+  onRegenerateTitle: () => Promise<boolean>
+  onDelete: () => void
+}
+
+function ChatMenu({ title, archived, onRename, onArchive, onRegenerateTitle, onDelete }: ChatMenuProps) {
   const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const titleInputId = useId()
+
+  function changeOpen(next: boolean) {
+    setOpen(next)
+    if (!next) setDraft(null)
+  }
+
+  async function run(action: () => Promise<boolean>) {
+    setPending(true)
+    try {
+      if (await action()) changeOpen(false)
+    } finally {
+      setPending(false)
+    }
+  }
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" size="icon-xs" aria-label={`Options for ${title}`} />}
-        className="absolute top-1/2 right-1 -translate-y-1/2 data-popup-open:opacity-100 md:opacity-0 md:group-focus-within/chat:opacity-100 md:group-hover/chat:opacity-100"
+        render={<Button variant="ghost" size="icon-xs" aria-label={`Options for ${title || 'Untitled chat'}`} aria-busy={pending} />}
+        className="absolute top-1/2 right-1 -translate-y-1/2 data-popup-open:opacity-100 md:opacity-0 md:aria-busy:opacity-100 md:group-focus-within/chat:opacity-100 md:group-hover/chat:opacity-100"
       >
-        <EllipsisIcon />
+        {pending ? <LoaderCircleIcon className="animate-spin" /> : <EllipsisIcon />}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-36 gap-0 p-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="justify-start text-destructive hover:text-destructive"
-          onClick={() => {
-            setOpen(false)
-            onDelete()
-          }}
-        >
-          <Trash2Icon />
-          Delete
-        </Button>
+      <PopoverContent align="end" className="w-48 gap-0 p-1">
+        {draft === null ? (
+          <>
+            <Button variant="ghost" size="sm" className="justify-start" disabled={pending} onClick={() => setDraft(title ?? '')}>
+              <PencilIcon />
+              Rename
+            </Button>
+            <Button variant="ghost" size="sm" className="justify-start" disabled={pending} onClick={() => void run(onRegenerateTitle)}>
+              <RefreshCwIcon />
+              Regenerate title
+            </Button>
+            <Button variant="ghost" size="sm" className="justify-start" disabled={pending} onClick={() => void run(onArchive)}>
+              {archived ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
+              {archived ? 'Unarchive' : 'Archive'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="justify-start text-destructive hover:text-destructive"
+              disabled={pending}
+              onClick={() => { changeOpen(false); onDelete() }}
+            >
+              <Trash2Icon />
+              Delete
+            </Button>
+          </>
+        ) : (
+          <form className="flex flex-col gap-2 p-1" onSubmit={(event) => {
+            event.preventDefault()
+            if (draft.trim() && !pending) void run(() => onRename(draft.trim()))
+          }}>
+            <label htmlFor={titleInputId}>Chat title</label>
+            <Input id={titleInputId} value={draft} maxLength={MAX_CHAT_TITLE_LENGTH} required autoFocus disabled={pending} onChange={(event) => setDraft(event.target.value)} />
+            <div className="flex justify-end gap-1">
+              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => setDraft(null)}>Cancel</Button>
+              <Button type="submit" size="sm" disabled={pending || !draft.trim()}>{pending ? 'Saving…' : 'Save'}</Button>
+            </div>
+          </form>
+        )}
       </PopoverContent>
     </Popover>
   )

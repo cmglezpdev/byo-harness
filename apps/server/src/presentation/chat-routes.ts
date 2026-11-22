@@ -7,9 +7,9 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import type { ChatAgent } from "../application/chat-agent.ts";
-import type { generateChatTitle } from "../application/chat-title.ts";
-import { applyChatAction, chatActionSchema, chatTitle } from "../application/chat-turn.ts";
-import type { ChatRepository } from "../domain/chat.ts";
+import { titleTranscript, type generateChatTitle } from "../application/chat-title.ts";
+import { applyChatAction, chatActionSchema } from "../application/chat-turn.ts";
+import { MAX_CHAT_TITLE_LENGTH, toChatTitle, type ChatRepository } from "../domain/chat.ts";
 import { EFFORTS, findModel, MODELS } from "../domain/models.ts";
 import { PERMISSION_MODES } from "../domain/permissions.ts";
 import { summarizeUsage, summarizeTurnUsage, type TurnUsage } from "../domain/usage.ts";
@@ -25,6 +25,13 @@ const chatRequestSchema = z
   })
   .and(chatActionSchema);
 
+const chatUpdateSchema = z.strictObject({
+  title: z.string().trim().min(1).max(MAX_CHAT_TITLE_LENGTH).optional(),
+  archived: z.boolean().optional(),
+}).refine(({ title, archived }) => title !== undefined || archived !== undefined, {
+  message: "Provide a title or an archived state.",
+});
+
 // Without it the first assistant message has no id on the server, and it couldn't be updated later.
 const generateMessageId = createIdGenerator({ prefix: "msg", size: 16 });
 
@@ -37,6 +44,35 @@ export function chatRoutes<TOOLS extends ToolSet>(
   return new Hono()
     .get("/models", (c) => c.json(MODELS))
     .get("/chats", async (c) => c.json(await chats.listChats()))
+    .patch("/chats/:chatId", async (c) => {
+      const parsed = chatUpdateSchema.safeParse(await c.req.json().catch(() => undefined));
+      if (!parsed.success) return c.json({ error: parsed.error.issues.map((issue) => issue.message).join(" ") }, 400);
+
+      const chatId = c.req.param("chatId");
+      const chat = await chats.updateChat(chatId, parsed.data);
+      if (!chat) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
+      return c.json(chat);
+    })
+    .post("/chats/:chatId/title/regenerate", async (c) => {
+      const chatId = c.req.param("chatId");
+      const chat = await chats.getChat(chatId);
+      if (!chat) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
+
+      const transcript = titleTranscript(await chats.loadMessages(chatId));
+      if (!transcript) return c.json({ error: "This chat has no conversation text." }, 409);
+
+      let title: string;
+      try {
+        title = await generateTitle({ transcript, abortSignal: c.req.raw.signal });
+      } catch (error) {
+        if (!c.req.raw.signal.aborted) console.error(`Couldn't regenerate the title of chat ${chatId}:`, error);
+        return c.json({ error: "Couldn't regenerate the chat title." }, 502);
+      }
+      const updated = await chats.setTitleIfUnchanged(chatId, { from: chat.title, to: title });
+      if (updated) return c.json(updated);
+      if (!(await chats.getChat(chatId))) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
+      return c.json({ error: "The chat title changed while regenerating." }, 409);
+    })
     .get("/chats/:chatId/messages", async (c) => {
       const chatId = c.req.param("chatId");
       if (!(await chats.getChat(chatId))) return c.json({ error: `Unknown chat: ${chatId}` }, 404);
@@ -73,9 +109,9 @@ export function chatRoutes<TOOLS extends ToolSet>(
 
       const turn = applyChatAction(chat ? await chats.loadMessages(chatId) : [], action);
       if (!turn.ok) return c.json({ error: turn.error }, turn.status);
-      if (!chat && action.type === "user-message") {
-        await chats.createChat({ id: chatId, title: chatTitle(action.message.parts) });
-      }
+      const newChat = !chat && action.type === "user-message"
+        ? await chats.createChat({ id: chatId, title: toChatTitle(action.message.parts.map((part) => part.text).join(" ")) })
+        : undefined;
       // Saved before the model runs, so a failed or aborted stream doesn't lose what the user did.
       await chats.saveMessages(chatId, [turn.changed]);
 
@@ -121,14 +157,15 @@ export function chatRoutes<TOOLS extends ToolSet>(
             },
           }));
 
-          if (!chat && action.type === "user-message") {
+          if (newChat && action.type === "user-message") {
             try {
               const title = await generateTitle({
-                message: action.message.parts.map((part) => part.text).join("\n"),
+                transcript: titleTranscript([turn.changed]),
                 abortSignal: run.abort.signal,
               });
-              await chats.renameChat(chatId, title);
-              writer.write({ type: "data-chat-title", data: { chatId, title }, transient: true });
+              if (await chats.setTitleIfUnchanged(chatId, { from: newChat.title, to: title })) {
+                writer.write({ type: "data-chat-title", data: { chatId, title }, transient: true });
+              }
             } catch (error) {
               if (!run.abort.signal.aborted) console.error(`Couldn't generate the title of chat ${chatId}:`, error);
             }

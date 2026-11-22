@@ -113,6 +113,8 @@ export const MODELS: ModelInfo[] = [
 
 export const DEFAULT_MODEL = MODELS[0]!;
 
+export const TITLE_MODEL = findModel("openai/gpt-6-luna")!;
+
 export function findModel(id: string): ModelInfo | undefined {
   return MODELS.find((m) => m.id === id);
 }

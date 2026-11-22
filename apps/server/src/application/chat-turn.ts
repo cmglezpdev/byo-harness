@@ -31,12 +31,6 @@ export type ChatTurn =
     }
   | { ok: false; status: 400 | 409; error: string };
 
-/** A chat's title: the start of its first message, on one line. */
-export function chatTitle(parts: { text: string }[]): string {
-  const text = parts.map((part) => part.text).join(" ").replace(/\s+/g, " ").trim();
-  return text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text;
-}
-
 /** Approval ids waiting for an answer. Only the last message can have any: the agent stops there. */
 export function pendingApprovalIds(messages: UIMessage[]): string[] {
   const last = messages.at(-1);

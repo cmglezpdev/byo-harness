@@ -3,9 +3,19 @@ import type { UIMessage } from "ai";
 export interface Chat {
   id: string;
   title: string | null;
+  archivedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
+
+export const MAX_CHAT_TITLE_LENGTH = 60;
+
+export function toChatTitle(text: string): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length > MAX_CHAT_TITLE_LENGTH ? `${line.slice(0, MAX_CHAT_TITLE_LENGTH - 1).trimEnd()}…` : line;
+}
+
+export type ChatUpdate = { title?: string; archived?: boolean };
 
 /**
  * Where chats and their messages live. Messages are stored as whole UIMessages
@@ -20,7 +30,8 @@ export interface ChatRepository {
   getChat(id: string): Promise<Chat | undefined>;
   /** Most recently updated first. */
   listChats(): Promise<Chat[]>;
-  renameChat(id: string, title: string | null): Promise<void>;
+  updateChat(id: string, update: ChatUpdate): Promise<Chat | undefined>;
+  setTitleIfUnchanged(id: string, title: { from: string | null; to: string }): Promise<Chat | undefined>;
   /** Also deletes its messages. */
   deleteChat(id: string): Promise<void>;
 

@@ -163,6 +163,9 @@ export default function App() {
           onSelect={session.open}
           onNew={session.startNew}
           onDelete={deleteChat}
+          onRename={(id, title) => chatList.update(id, { title })}
+          onArchive={(id, archived) => chatList.update(id, { archived })}
+          onRegenerateTitle={chatList.regenerateTitle}
           onClose={toggleSidebar}
         />
       )}

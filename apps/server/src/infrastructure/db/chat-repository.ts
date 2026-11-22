@@ -1,10 +1,12 @@
 import type { UIMessage } from "ai";
-import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import type { Chat, ChatRepository } from "../../domain/chat.ts";
 import type { Db } from "./client.ts";
 import { chats, messages } from "./schema.ts";
 
 type MessageRow = typeof messages.$inferSelect;
+
+const firstArchivedAt = () => sql`coalesce(${chats.archivedAt}, ${Date.now()})`;
 
 function toUIMessage(row: MessageRow): UIMessage {
   return {
@@ -32,8 +34,22 @@ export function createChatRepository(db: Db): ChatRepository {
       return db.select().from(chats).orderBy(desc(chats.updatedAt)).all();
     },
 
-    async renameChat(id, title) {
-      db.update(chats).set({ title, updatedAt: new Date() }).where(eq(chats.id, id)).run();
+    async updateChat(id, { title, archived }) {
+      return db.update(chats)
+        .set({
+          ...(title !== undefined && { title, updatedAt: new Date() }),
+          ...(archived !== undefined && { archivedAt: archived ? firstArchivedAt() : null }),
+        })
+        .where(eq(chats.id, id))
+        .returning().get();
+    },
+
+    async setTitleIfUnchanged(id, { from, to }) {
+      const sameTitle = from === null ? isNull(chats.title) : eq(chats.title, from);
+      return db.update(chats)
+        .set({ title: to, updatedAt: new Date() })
+        .where(and(eq(chats.id, id), sameTitle))
+        .returning().get();
     },
 
     async deleteChat(id) {
