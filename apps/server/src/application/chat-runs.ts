@@ -26,7 +26,6 @@ export class ChatRun {
         }
     }
 
-    /** Everything produced so far, then whatever comes next. */
     subscribe(): ReadableStream<string> {
         let self: ReadableStreamDefaultController<string>;
         return new ReadableStream<string>({

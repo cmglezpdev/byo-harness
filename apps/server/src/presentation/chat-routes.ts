@@ -15,7 +15,6 @@ import { PERMISSION_MODES } from "../domain/permissions.ts";
 import { summarizeUsage, summarizeTurnUsage, type TurnUsage } from "../domain/usage.ts";
 import { ChatRuns } from "../application/chat-runs.ts";
 
-// The web client sends the chat id, the per-request settings, and one action (see chat-turn.ts).
 const chatRequestSchema = z
   .object({
     chatId: z.string().min(1),
@@ -100,10 +99,8 @@ export function chatRoutes<TOOLS extends ToolSet>(
         return c.json({ error: `${model.label} doesn't support effort "${effort}"` }, 400);
       }
 
-      // A chat you come back to starts as "ready" until the resume answers; don't allow a second run.
       if (runs.get(chatId)) return c.json({ error: "This chat is already generating a response." }, 409);
 
-      // Only a user message may start a chat; approvals answer something already stored.
       const chat = await chats.getChat(chatId);
       if (!chat && action.type === "tool-approvals") return c.json({ error: `Unknown chat: ${chatId}` }, 404);
 
@@ -127,7 +124,6 @@ export function chatRoutes<TOOLS extends ToolSet>(
             options: { model: model.id, effort, permissionMode },
             abortSignal: run.abort.signal,
             generateMessageId,
-            // Attached to the assistant message: which model answered, and what the turn cost.
             messageMetadata: ({ part }) => {
               if (part.type === "start") return { model: model.id, effort };
               if (part.type === "finish-step") {

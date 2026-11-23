@@ -24,9 +24,7 @@ export type ChatAction = z.infer<typeof chatActionSchema>;
 export type ChatTurn =
   | {
       ok: true;
-      /** The history to run the agent on. */
       messages: UIMessage[];
-      /** The new or updated message: save it before streaming. */
       changed: UIMessage;
     }
   | { ok: false; status: 400 | 409; error: string };
@@ -40,7 +38,6 @@ export function pendingApprovalIds(messages: UIMessage[]): string[] {
   );
 }
 
-/** Applies the client's action to the stored history, or says why it can't. */
 export function applyChatAction(history: UIMessage[], action: ChatAction): ChatTurn {
   const pending = pendingApprovalIds(history);
 
