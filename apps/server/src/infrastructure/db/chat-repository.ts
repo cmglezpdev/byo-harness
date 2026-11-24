@@ -17,7 +17,6 @@ function toUIMessage(row: MessageRow): UIMessage {
   };
 }
 
-// The driver is synchronous; the methods are async so the interface survives a switch to an async driver.
 export function createChatRepository(db: Db): ChatRepository {
   return {
     async createChat({ id, title = null }) {
@@ -91,7 +90,6 @@ export function createChatRepository(db: Db): ChatRepository {
             .values({
               chatId,
               id: message.id,
-              // Used only when the row is new; an update keeps the stored position.
               position: nextPosition++,
               role: message.role,
               parts: message.parts,

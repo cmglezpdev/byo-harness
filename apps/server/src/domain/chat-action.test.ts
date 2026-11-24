@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { UIMessage } from "ai";
-import { applyChatAction, chatActionSchema, type ChatAction } from "./chat-turn.ts";
+import { applyChatAction, type ChatAction } from "./chat-action.ts";
+import { AppError } from "./errors.ts";
 
 const user: UIMessage = { id: "u1", role: "user", parts: [{ type: "text", text: "run both" }] };
 const waiting: UIMessage = {
@@ -16,18 +17,22 @@ const say = (id: string, text: string): ChatAction => ({
   type: "user-message",
   message: { id, parts: [{ type: "text", text }] },
 });
+const answer = (...ids: string[]): ChatAction => ({
+  type: "tool-approvals",
+  approvals: ids.map((approvalId) => ({ approvalId, approved: true })),
+});
+const fails = (kind: AppError["kind"], message?: RegExp) => (error: unknown) =>
+  error instanceof AppError && error.kind === kind && (!message || message.test(error.message));
 
 test("a user message is appended with role user", () => {
   const turn = applyChatAction([], say("u1", "hi"));
-  assert.ok(turn.ok);
   assert.deepEqual(turn.changed, { id: "u1", role: "user", parts: [{ type: "text", text: "hi" }] });
   assert.deepEqual(turn.messages, [turn.changed]);
 });
 
 test("a user message is refused while approvals are pending, or when its id exists", () => {
-  assert.deepEqual(applyChatAction([user, waiting], say("u2", "hi")).ok, false);
-  const reused = applyChatAction([user], say("u1", "again"));
-  assert.ok(!reused.ok && reused.status === 409);
+  assert.throws(() => applyChatAction([user, waiting], say("u2", "hi")), fails("conflict"));
+  assert.throws(() => applyChatAction([user], say("u1", "again")), fails("conflict"));
 });
 
 test("answers update the pending parts in place and keep everything else", () => {
@@ -38,7 +43,6 @@ test("answers update the pending parts in place and keep everything else", () =>
       { approvalId: "ap2", approved: false, reason: "not now" },
     ],
   });
-  assert.ok(turn.ok);
   assert.equal(turn.changed.id, "a1");
   assert.deepEqual(turn.changed.parts, [
     { ...waiting.parts[0], state: "approval-responded", approval: { id: "ap1", approved: true, reason: undefined } },
@@ -48,26 +52,8 @@ test("answers update the pending parts in place and keep everything else", () =>
 });
 
 test("answers must match exactly the pending approvals", () => {
-  const answer = (...ids: string[]) =>
-    applyChatAction([user, waiting], {
-      type: "tool-approvals",
-      approvals: ids.map((approvalId) => ({ approvalId, approved: true })),
-    });
-  assert.match((answer("ap1") as { error: string }).error, /missing ap2/);
-  assert.match((answer("ap1", "ap2", "ap3") as { error: string }).error, /ap3/);
-  assert.match((answer("ap1", "ap1", "ap2") as { error: string }).error, /more than once/);
-  const nothingPending = applyChatAction([user], { type: "tool-approvals", approvals: [{ approvalId: "ap1", approved: true }] });
-  assert.ok(!nothingPending.ok && nothingPending.status === 409);
-});
-
-test("the schema keeps only text parts and drops fields the client adds", () => {
-  const parsed = chatActionSchema.parse({
-    type: "user-message",
-    message: { id: "u1", role: "assistant", parts: [{ type: "text", text: "hi", state: "done" }] },
-  });
-  assert.deepEqual(parsed, { type: "user-message", message: { id: "u1", parts: [{ type: "text", text: "hi" }] } });
-  assert.equal(
-    chatActionSchema.safeParse({ type: "user-message", message: { id: "u1", parts: [{ type: "tool-bash" }] } }).success,
-    false,
-  );
+  assert.throws(() => applyChatAction([user, waiting], answer("ap1")), fails("invalid", /missing ap2/));
+  assert.throws(() => applyChatAction([user, waiting], answer("ap1", "ap2", "ap3")), fails("conflict", /ap3/));
+  assert.throws(() => applyChatAction([user, waiting], answer("ap1", "ap1", "ap2")), fails("invalid", /more than once/));
+  assert.throws(() => applyChatAction([user], answer("ap1")), fails("conflict"));
 });

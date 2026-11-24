@@ -2,7 +2,6 @@ import { resolve } from "node:path";
 
 export interface Config {
   port: number;
-  /** SQLite file. Defaults to apps/server/data/byo.sqlite. */
   databasePath: string;
 }
 

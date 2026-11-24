@@ -1,63 +1,69 @@
-/**
- * A generation in progress. The HTTP request that started it is just one reader: the run keeps the
- * SSE text it has produced, so a later request can replay it and then follow it live.
- */
 export class ChatRun {
-    /** Aborts the model call. Only the stop endpoint uses it; a closed connection doesn't. */
-    readonly abort = new AbortController();
-    private readonly chunks: string[] = [];
-    private readonly readers = new Set<ReadableStreamDefaultController<string>>();
-    private finished = false;
+  readonly abort = new AbortController();
+  private readonly chunks: string[] = [];
+  private readonly readers = new Set<ReadableStreamDefaultController<string>>();
+  private finished = false;
+  private readonly onFinish: () => void;
 
-    /** Reads the SSE stream to the end, whether or not any client is still connected. */
-    async consume(stream: ReadableStream<string>) {
-        const reader = stream.getReader();
-        try {
-            for (; ;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                this.chunks.push(value);
-                for (const controller of this.readers) controller.enqueue(value);
-            }
-        } finally {
-            this.finished = true;
-            for (const controller of this.readers) controller.close();
-            this.readers.clear();
-        }
-    }
+  constructor(onFinish: () => void) {
+    this.onFinish = onFinish;
+  }
 
-    subscribe(): ReadableStream<string> {
-        let self: ReadableStreamDefaultController<string>;
-        return new ReadableStream<string>({
-            // Replay and registration happen in one synchronous block, so no chunk falls in between.
-            start: (controller) => {
-                self = controller;
-                for (const chunk of this.chunks) controller.enqueue(chunk);
-                if (this.finished) controller.close();
-                else this.readers.add(controller);
-            },
-            cancel: () => {
-                this.readers.delete(self);
-            },
-        });
+  record(stream: ReadableStream<string>) {
+    void this.consume(stream)
+      .catch((error) => console.error("A chat run failed:", error))
+      .finally(this.onFinish);
+  }
+
+  subscribe(): ReadableStream<string> {
+    let reader: ReadableStreamDefaultController<string>;
+    return new ReadableStream<string>({
+      start: (controller) => {
+        reader = controller;
+        for (const chunk of this.chunks) controller.enqueue(chunk);
+        if (this.finished) controller.close();
+        else this.readers.add(controller);
+      },
+      cancel: () => {
+        this.readers.delete(reader);
+      },
+    });
+  }
+
+  private async consume(stream: ReadableStream<string>) {
+    try {
+      for await (const chunk of stream) {
+        this.chunks.push(chunk);
+        for (const reader of this.readers) reader.enqueue(chunk);
+      }
+    } finally {
+      this.finished = true;
+      for (const reader of this.readers) reader.close();
+      this.readers.clear();
     }
+  }
 }
 
 export class ChatRuns {
-    private readonly runs = new Map<string, ChatRun>();
+  private readonly runs = new Map<string, ChatRun>();
 
-    get(chatId: string) {
-        return this.runs.get(chatId);
-    }
+  isRunning(chatId: string) {
+    return this.runs.has(chatId);
+  }
 
-    start(chatId: string) {
-        const run = new ChatRun();
-        this.runs.set(chatId, run);
-        return run;
-    }
+  start(chatId: string) {
+    const run = new ChatRun(() => {
+      if (this.runs.get(chatId) === run) this.runs.delete(chatId);
+    });
+    this.runs.set(chatId, run);
+    return run;
+  }
 
-    /** Only removes the run if it's still the current one for that chat. */
-    end(chatId: string, run: ChatRun) {
-        if (this.runs.get(chatId) === run) this.runs.delete(chatId);
-    }
+  follow(chatId: string) {
+    return this.runs.get(chatId)?.subscribe();
+  }
+
+  stop(chatId: string) {
+    this.runs.get(chatId)?.abort.abort();
+  }
 }

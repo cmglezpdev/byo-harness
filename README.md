@@ -22,8 +22,8 @@ in Run and Debug, and press F5. This runs `pnpm dev`, starts both apps, and
 attaches the debugger to the backend. Stop any existing `pnpm dev` first to
 free the application ports. The existing restart-on-save behavior still applies.
 
-In `apps/server/src/presentation/chat-routes.ts`, right-click the gutter next to
-the first `if` inside `messageMetadata`, choose **Add Conditional Breakpoint**,
+In `apps/server/src/application/chat-turns.ts`, right-click the gutter next to
+the `switch` inside `trackUsage`, choose **Add Conditional Breakpoint**,
 and enter:
 
 ```js

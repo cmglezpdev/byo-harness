@@ -1,20 +1,25 @@
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
-import { createChatAgent } from "./application/chat-agent.ts";
-import { generateChatTitle } from "./application/chat-title.ts";
-import { loadConfig } from "./infrastructure/config.ts";
-import { openDatabase } from "./infrastructure/db/client.ts";
-import { createChatRepository } from "./infrastructure/db/chat-repository.ts";
-import { chatRoutes } from "./presentation/chat-routes.ts";
 import { ChatRuns } from "./application/chat-runs.ts";
+import { createChatService } from "./application/chat-service.ts";
+import { createChatTurns } from "./application/chat-turns.ts";
+import { createChatAgent } from "./infrastructure/ai/agent.ts";
+import { generateChatTitle } from "./infrastructure/ai/title-generator.ts";
+import { loadConfig } from "./infrastructure/config.ts";
+import { createChatRepository } from "./infrastructure/db/chat-repository.ts";
+import { openDatabase } from "./infrastructure/db/client.ts";
+import { chatRoutes } from "./presentation/chat-routes.ts";
 
 const config = loadConfig();
-const agent = createChatAgent();
 const chats = createChatRepository(openDatabase(config.databasePath));
+const runs = new ChatRuns();
+const deps = { chats, runs, generateTitle: generateChatTitle };
 
-const app = new Hono().route("/api", chatRoutes(agent, chats, generateChatTitle, new ChatRuns()));
+const routes = chatRoutes({
+  chats: createChatService(deps),
+  turns: createChatTurns({ ...deps, agent: createChatAgent() }),
+});
 
-// Bind to loopback only: this server will run bash on your machine later.
-serve({ fetch: app.fetch, port: config.port, hostname: "127.0.0.1" }, (info) => {
+serve({ fetch: new Hono().route("/api", routes).fetch, port: config.port, hostname: "127.0.0.1" }, (info) => {
   console.log(`server on http://127.0.0.1:${info.port}`);
 });
