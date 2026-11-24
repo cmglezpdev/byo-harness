@@ -1,24 +1,11 @@
 import { BrainIcon, CheckIcon, LayoutGridIcon, SearchIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { modelEffort, type Effort, type ModelChoice, type ModelInfo } from '@/lib/models'
-import { ProviderIcon } from '@/lib/provider-icons'
+import { ProviderIcon } from '@/components/provider-icon'
+import { EFFORT_LABELS, modelEffort } from '@/lib/models'
+import type { Effort, ModelChoice, ModelInfo } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-export const EFFORT_LABELS: Record<Effort, string> = {
-  none: 'None',
-  minimal: 'Minimal',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'Extra High',
-  max: 'Max',
-}
-
-/**
- * Trigger next to the send button. The popover has a provider rail, a searchable model list,
- * the reasoning efforts of the selected model, and a footer slot (permissions).
- */
 export function ModelPicker({
   models,
   current,
@@ -58,7 +45,6 @@ export function ModelPicker({
         className="w-[min(40rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
       >
         <div className="flex h-80 min-h-0">
-          {/* Provider rail */}
           <nav className="flex w-12 shrink-0 flex-col items-center gap-1 border-r py-2" aria-label="Providers">
             <RailButton active={!provider} label="All providers" onClick={() => setProvider(undefined)}>
               <LayoutGridIcon className="size-4" />
@@ -70,7 +56,6 @@ export function ModelPicker({
             ))}
           </nav>
 
-          {/* Search + models */}
           <div className="flex min-w-0 flex-1 flex-col border-r">
             <label className="flex items-center gap-2 border-b px-3 py-2.5">
               <SearchIcon className="size-4 text-muted-foreground" />
@@ -113,7 +98,6 @@ export function ModelPicker({
             </ul>
           </div>
 
-          {/* Reasoning effort of the selected model */}
           <div className="flex w-44 shrink-0 flex-col">
             <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5 text-sm">
               <span title="Reasoning" className="text-muted-foreground">

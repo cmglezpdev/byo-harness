@@ -1,6 +1,6 @@
 import { ArrowLeftRightIcon, ArrowRightIcon } from 'lucide-react'
-import type { ModelHandoff, ModelInfo } from '@/lib/models'
-import { ProviderIcon } from '@/lib/provider-icons'
+import { ProviderIcon } from '@/components/provider-icon'
+import type { ModelHandoff, ModelInfo } from '@/lib/types'
 
 export function ContextHandoff({
   handoff,

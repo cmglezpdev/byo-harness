@@ -1,9 +1,9 @@
 import { BrainIcon, ChartNoAxesColumnIncreasingIcon } from 'lucide-react'
-import { EFFORT_LABELS } from '@/components/model-picker'
 import { Button } from '@/components/ui/button'
 import { MessageFooter } from '@/components/ui/message'
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
-import type { ChatMetadata, ModelInfo } from '@/lib/models'
+import { EFFORT_LABELS } from '@/lib/models'
+import type { ChatMetadata, ModelInfo } from '@/lib/types'
 
 const n = (v: number) => v.toLocaleString()
 

@@ -1,13 +1,8 @@
 import { getToolName, type ChatStatus } from 'ai'
-import { toolState, type ToolPart } from '@/lib/tool-state'
-import { FilePenIcon, FileTextIcon, TerminalIcon, WrenchIcon } from 'lucide-react'
+import { FilePenIcon, FileTextIcon, TerminalIcon, WrenchIcon, type LucideIcon } from 'lucide-react'
+import { FileDiffView } from '@/components/file-diff-view'
 import { Button } from '@/components/ui/button'
-import {
-  CodeBlock,
-  CodeBlockContent,
-  CodeBlockHeader,
-  CodeBlockTitle,
-} from '@/components/ui/code-block'
+import { CodeBlock, CodeBlockContent, CodeBlockHeader, CodeBlockTitle } from '@/components/ui/code-block'
 import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item'
 import {
   Trace,
@@ -18,108 +13,126 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-
-function formatValue(value: unknown): string {
-  if (typeof value === 'string') return value
-  return JSON.stringify(value, null, 2) ?? ''
-}
-
-function outputText(output: unknown): string {
-  if (typeof output === 'object' && output !== null && 'content' in output) {
-    return formatValue(output.content)
-  }
-  return formatValue(output)
-}
-
-const APPROVAL_VERB: Record<string, string> = { bash: 'Run', read_file: 'Read', write_file: 'Write' }
+import { parseFileWritePreview } from '@/lib/file-diff'
+import { toolState, type ToolPart, type ToolState } from '@/lib/tool-state'
 
 export type ApprovalResponse = { id: string; approved: boolean }
 
-export function ToolCall({
-  part,
-  status,
-  onApprovalResponse,
-}: {
+const TOOLS: Record<string, { icon: LucideIcon; verb: string }> = {
+  bash: { icon: TerminalIcon, verb: 'Run' },
+  read_file: { icon: FileTextIcon, verb: 'Read' },
+  write_file: { icon: FilePenIcon, verb: 'Write' },
+}
+
+const STATE_LABEL: Record<ToolState, string> = {
+  running: 'Running',
+  approved: 'Approved',
+  interrupted: 'Interrupted',
+  approval: 'Awaiting approval for',
+  denied: 'Denied',
+  error: 'Failed',
+  completed: 'Completed',
+}
+
+const TRACE_STATUS: Partial<Record<ToolState, 'running' | 'error' | 'pending'>> = {
+  running: 'running',
+  error: 'error',
+  interrupted: 'error',
+  approval: 'pending',
+  approved: 'pending',
+}
+
+const formatValue = (value: unknown) => (typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? ''))
+
+function outputText(output: unknown) {
+  const isResult = typeof output === 'object' && output !== null && 'content' in output
+  return formatValue(isResult ? output.content : output)
+}
+
+function inputSummary(input: unknown, fallback: string) {
+  if (typeof input !== 'object' || input === null) return fallback
+  if ('command' in input && typeof input.command === 'string') return input.command
+  if ('path' in input && typeof input.path === 'string') return input.path
+  return fallback
+}
+
+function ApprovalRequest({ part, name, summary, icon: Icon, onRespond }: {
+  part: Extract<ToolPart, { state: 'approval-requested' }>
+  name: string
+  summary: string
+  icon: LucideIcon
+  onRespond?: (response: ApprovalResponse) => void
+}) {
+  const { id, requestReason } = part.approval
+  const isWrite = name === 'write_file'
+  const preview = isWrite ? parseFileWritePreview(requestReason) : undefined
+  const canApprove = !isWrite || preview?.kind === 'diff'
+
+  return (
+    <Item variant="outline" size="sm" className="flex-nowrap items-start">
+      <ItemMedia variant="icon"><Icon /></ItemMedia>
+      <ItemContent className="min-w-0 gap-2">
+        <ItemTitle className="w-full min-w-0 break-all">
+          {TOOLS[name]?.verb ?? `Call ${name}`} <code className="font-mono">{summary}</code>?
+        </ItemTitle>
+        {preview?.kind === 'diff' && <FileDiffView diff={preview} />}
+        {isWrite && preview?.kind !== 'diff' && (
+          <p className="text-destructive">
+            {preview?.message ?? 'Diff unavailable. Deny this request and ask for the write again.'}
+          </p>
+        )}
+        {!isWrite && part.input !== undefined && (
+          <CodeBlock size="sm" className="w-full">
+            <CodeBlockContent wrap className="max-h-48">{formatValue(part.input)}</CodeBlockContent>
+          </CodeBlock>
+        )}
+      </ItemContent>
+      <ItemActions>
+        <Button size="sm" variant="ghost" onClick={() => onRespond?.({ id, approved: false })}>Deny</Button>
+        <Button size="sm" disabled={!canApprove} onClick={() => onRespond?.({ id, approved: true })}>Approve</Button>
+      </ItemActions>
+    </Item>
+  )
+}
+
+export function ToolCall({ part, status, onApprovalResponse }: {
   part: ToolPart
   status: ChatStatus
   onApprovalResponse?: (response: ApprovalResponse) => void
 }) {
   const name = getToolName(part)
   const state = toolState(part, status)
-  const input = part.input
-  const summary = typeof input === 'object' && input !== null
-    ? ('command' in input && typeof input.command === 'string' ? input.command
-      : 'path' in input && typeof input.path === 'string' ? input.path : name)
-    : name
-  const Icon = name === 'bash' ? TerminalIcon
-    : name === 'read_file' ? FileTextIcon
-      : name === 'write_file' ? FilePenIcon : WrenchIcon
-  const label = {
-    running: 'Running',
-    approved: 'Approved',
-    interrupted: 'Interrupted',
-    approval: 'Awaiting approval for',
-    denied: 'Denied',
-    error: 'Failed',
-    completed: 'Completed',
-  }[state]
+  const summary = inputSummary(part.input, name)
+  const Icon = TOOLS[name]?.icon ?? WrenchIcon
+
+  if (part.state === 'approval-requested') {
+    return <ApprovalRequest part={part} name={name} summary={summary} icon={Icon} onRespond={onApprovalResponse} />
+  }
+
   const line = (
-    <TraceLine status={state === 'running' ? 'running'
-      : state === 'error' || state === 'interrupted' ? 'error'
-        : state === 'approval' || state === 'approved' ? 'pending' : undefined}>
+    <TraceLine status={TRACE_STATUS[state]}>
       <TraceIcon><Icon /></TraceIcon>
-      <TraceTitle title={`${name}: ${summary}`}>{label} {summary}</TraceTitle>
+      <TraceTitle title={`${name}: ${summary}`}>{STATE_LABEL[state]} {summary}</TraceTitle>
     </TraceLine>
   )
 
-  // The stream pauses here; answering resumes it (see sendAutomaticallyWhen in App).
-  if (part.state === 'approval-requested') {
-    const { id } = part.approval
-    return (
-      <Item variant="outline" size="sm" className="flex-nowrap items-start">
-        <ItemMedia variant="icon"><Icon /></ItemMedia>
-        <ItemContent className="min-w-0 gap-2">
-          <ItemTitle className="w-full min-w-0 break-all">
-            {APPROVAL_VERB[name] ?? `Call ${name}`} <code className="font-mono">{summary}</code>?
-          </ItemTitle>
-          {input !== undefined && (
-            <CodeBlock size="sm" className="w-full">
-              <CodeBlockContent wrap className="max-h-48">{formatValue(input)}</CodeBlockContent>
-            </CodeBlock>
-          )}
-        </ItemContent>
-        <ItemActions>
-          <Button size="sm" variant="ghost" onClick={() => onApprovalResponse?.({ id, approved: false })}>
-            Deny
-          </Button>
-          <Button size="sm" onClick={() => onApprovalResponse?.({ id, approved: true })}>
-            Approve
-          </Button>
-        </ItemActions>
-      </Item>
-    )
-  }
+  if (part.state !== 'output-available' && part.state !== 'output-error') return <Trace>{line}</Trace>
 
-  if (part.state !== 'output-available' && part.state !== 'output-error') {
-    return <Trace>{line}</Trace>
-  }
-
+  const failed = state === 'error'
   const output = part.state === 'output-error' ? part.errorText : outputText(part.output)
   return (
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
         <TraceCollapsibleContent className="space-y-2">
-          {input !== undefined && (
+          {part.input !== undefined && (
             <CodeBlock size="sm">
               <CodeBlockHeader><CodeBlockTitle>Input</CodeBlockTitle></CodeBlockHeader>
-              <CodeBlockContent wrap className="max-h-64">{formatValue(input)}</CodeBlockContent>
+              <CodeBlockContent wrap className="max-h-64">{formatValue(part.input)}</CodeBlockContent>
             </CodeBlock>
           )}
-          <CodeBlock size="sm" variant={state === 'error' ? 'destructive' : 'default'}>
-            <CodeBlockHeader>
-              <CodeBlockTitle>{state === 'error' ? 'Error' : 'Output'}</CodeBlockTitle>
-            </CodeBlockHeader>
+          <CodeBlock size="sm" variant={failed ? 'destructive' : 'default'}>
+            <CodeBlockHeader><CodeBlockTitle>{failed ? 'Error' : 'Output'}</CodeBlockTitle></CodeBlockHeader>
             <CodeBlockContent wrap className="max-h-64">{output || 'No output.'}</CodeBlockContent>
           </CodeBlock>
         </TraceCollapsibleContent>

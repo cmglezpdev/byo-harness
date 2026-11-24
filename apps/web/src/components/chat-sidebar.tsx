@@ -2,15 +2,11 @@ import { ArchiveIcon, ArchiveRestoreIcon, ChevronRightIcon, EllipsisIcon, Loader
 import { type CSSProperties, type PointerEvent, useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { MAX_CHAT_TITLE_LENGTH, type ChatSummary } from '@/lib/chat-list'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { drag, MIN_CHAT_WIDTH, useStored } from '@/lib/panel'
+import { useStored } from '@/hooks/use-stored'
+import { drag, MIN_CHAT_WIDTH } from '@/lib/drag'
+import { MAX_CHAT_TITLE_LENGTH, type ChatSummary } from '@/lib/types'
 import { cn } from '@/lib/utils'
-
-export function useChatSidebar() {
-  const [open, setOpen] = useStored('chatSidebar.open', true)
-  return [open, () => setOpen((prev) => !prev)] as const
-}
 
 const MIN_WIDTH = 200
 const MAX_WIDTH = 480
@@ -41,7 +37,6 @@ export function ChatSidebar({ chats, activeId, error, onSelect, onNew, onDelete,
     })
   }
 
-  // On a phone the panel covers the chat, so picking one should also get it out of the way.
   function select(id: string) {
     onSelect(id)
     if (window.matchMedia('(max-width: 767px)').matches) onClose()
@@ -80,7 +75,6 @@ export function ChatSidebar({ chats, activeId, error, onSelect, onNew, onDelete,
       style={{ '--sidebar-w': `${width}px` } as CSSProperties}
       className="fixed inset-y-0 left-0 z-40 flex w-full flex-col border-r bg-background md:relative md:w-(--sidebar-w) md:shrink-0"
     >
-      {/* Width handle, straddling the right border. */}
       <div
         onPointerDown={resizeWidth}
         className="absolute inset-y-0 -right-1 z-10 hidden w-2 cursor-col-resize hover:bg-ring/30 md:block"

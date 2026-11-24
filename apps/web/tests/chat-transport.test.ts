@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { UIMessage } from 'ai'
-import { toChatAction } from '../src/lib/chat-request.ts'
+import { toChatAction } from '../src/api/chat-transport.ts'
 
 const user: UIMessage = { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hi' }] }
 

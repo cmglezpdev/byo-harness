@@ -1,6 +1,7 @@
 import { ChevronUpIcon } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { PERMISSION_MODES, type PermissionMode } from '@/lib/permissions'
+import { PERMISSION_MODES } from '@/lib/permissions'
+import type { PermissionMode } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 export function PermissionPicker({

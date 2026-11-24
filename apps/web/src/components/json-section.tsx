@@ -17,26 +17,23 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { JsonNode, pathsWithMatches, ROOT, type TreeState } from '@/components/json-tree'
+import { JsonNode, type TreeState } from '@/components/json-tree'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { pathsWithMatches, ROOT } from '@/lib/json-paths'
 import { cn } from '@/lib/utils'
 
 type Props = {
   title: string
   meta: ReactNode
   value: unknown[]
-  // Share of the panel's free height this section's body takes (flex-grow). 0 leaves only the header.
   grow: number
-  // Keep the tree scrolled to the bottom while new items arrive, unless you scrolled up.
   follow?: boolean
   actions?: ReactNode
   onHeaderPointerDown?: (e: PointerEvent<HTMLDivElement>) => void
   headerClassName?: string
 }
 
-// A titled, searchable JSON tree. It renders two flex children (header and body) so the panel can
-// size the bodies against each other while every header stays visible.
 export function JsonSection({
   title,
   meta,
@@ -68,8 +65,6 @@ export function JsonSection({
   const marks = () => [...(treeRef.current?.querySelectorAll('mark[data-json-match]') ?? [])]
   const current = count === 0 ? -1 : Math.min(active, count - 1)
 
-  // Recount after every render: streaming text can add hits while you look. The count comes from
-  // the DOM, not the data, so hits inside nodes you folded by hand are left out.
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const all = marks()
@@ -78,12 +73,10 @@ export function JsonSection({
     all.forEach((m, i) => m.toggleAttribute('data-active', i === current))
   })
 
-  // Scroll only when you move between hits, not on every streamed chunk.
   useEffect(() => {
     marks()[current]?.scrollIntoView({ block: 'center' })
   }, [query, current])
 
-  // Tail the log like a terminal. Searching takes over the scroll position.
   useLayoutEffect(() => {
     const el = treeRef.current
     if (follow && !query && el && atBottom.current) el.scrollTop = el.scrollHeight

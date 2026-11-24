@@ -13,8 +13,8 @@ import {
   TraceLine,
   TraceTitle,
 } from '@/components/ui/trace'
-import type { ChatMessage } from '@/lib/models'
 import { toolState } from '@/lib/tool-state'
+import type { ChatMessage } from '@/lib/types'
 
 function ActivityTrace({ active, waiting, failed, count, children }: {
   active: boolean
@@ -24,7 +24,6 @@ function ActivityTrace({ active, waiting, failed, count, children }: {
   children: ReactNode
 }) {
   const [disclosure, setDisclosure] = useState({ active, open: active })
-  // Reset the disclosure when execution starts or finishes, while allowing manual toggles.
   if (disclosure.active !== active) setDisclosure({ active, open: active })
 
   const Icon = active ? LoaderCircleIcon : failed ? CircleAlertIcon : CircleCheckIcon

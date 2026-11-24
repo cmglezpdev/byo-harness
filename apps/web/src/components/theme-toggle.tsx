@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 
 type Theme = 'light' | 'dark'
 
-// index.html sets the initial class before React loads; this keeps it in sync and saves the choice.
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.classList.contains('dark') ? 'dark' : 'light',

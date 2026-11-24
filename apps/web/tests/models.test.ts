@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getChatModelHistory, type ChatMessage, type ChatMetadata } from '../src/lib/models.ts'
+import { getChatModelHistory } from '../src/lib/models.ts'
+import type { ChatMessage, ChatMetadata } from '../src/lib/types.ts'
 
 function user(id: string): ChatMessage {
   return { id, role: 'user', parts: [] }

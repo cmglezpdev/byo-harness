@@ -1,47 +1,7 @@
 import { ChevronRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { childPath, entries, isContainer, primitiveText, type Container } from '@/lib/json-paths'
 import { cn } from '@/lib/utils'
-
-// A console-style JSON viewer: containers fold, search hits are wrapped in <mark data-json-match>.
-// Paths are the keys from the root joined with SEP, so they stay unique even when keys contain dots.
-const SEP = '\u0000'
-export const ROOT = '$'
-
-type Container = Record<string, unknown> | unknown[]
-
-function isContainer(v: unknown): v is Container {
-  return typeof v === 'object' && v !== null
-}
-
-function entries(v: Container): [string, unknown][] {
-  return Array.isArray(v) ? v.map((item, i) => [String(i), item]) : Object.entries(v)
-}
-
-function primitiveText(v: unknown): string {
-  if (typeof v === 'string') return v
-  if (v === undefined) return 'undefined'
-  return String(v)
-}
-
-// Paths whose subtree holds a search hit. They open on their own so every hit is visible.
-export function pathsWithMatches(value: unknown, query: string): Set<string> {
-  const open = new Set<string>()
-  const needle = query.toLowerCase()
-  if (!needle) return open
-
-  const walk = (v: unknown, path: string): boolean => {
-    if (!isContainer(v)) return primitiveText(v).toLowerCase().includes(needle)
-    let hit = false
-    for (const [key, child] of entries(v)) {
-      const keyHit = !Array.isArray(v) && key.toLowerCase().includes(needle)
-      if (walk(child, path + SEP + key) || keyHit) hit = true
-    }
-    if (hit) open.add(path)
-    return hit
-  }
-  walk(value, ROOT)
-  return open
-}
 
 function Highlight({ text, query }: { text: string; query: string }) {
   if (!query) return text
@@ -87,7 +47,6 @@ function Primitive({ value, query }: { value: unknown; query: string }) {
   )
 }
 
-// One-line summary of a folded container, like the browser console: {id: "abc", role: "user", …}
 function preview(v: Container): string {
   if (Array.isArray(v)) return `Array(${v.length})`
   const short = (x: unknown) => {
@@ -135,7 +94,6 @@ export function JsonNode({ name, isIndex, value, path, depth, state }: NodeProps
     )
   }
 
-  // A manual click wins; otherwise open when a search hit is inside, or when shallow enough.
   const open = state.overrides.get(path) ?? (state.autoOpen.has(path) || depth < state.defaultDepth)
   const isArray = Array.isArray(value)
   return (
@@ -163,7 +121,7 @@ export function JsonNode({ name, isIndex, value, path, depth, state }: NodeProps
               name={key}
               isIndex={isArray}
               value={child}
-              path={path + SEP + key}
+              path={childPath(path, key)}
               depth={depth + 1}
               state={state}
             />

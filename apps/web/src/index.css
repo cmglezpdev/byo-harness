@@ -131,6 +131,5 @@
     @apply font-sans;
     }
 }
-/* Native scrollbars and form controls follow the theme. */
 :root { color-scheme: light; }
 .dark { color-scheme: dark; }

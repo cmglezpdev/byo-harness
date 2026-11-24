@@ -1,6 +1,5 @@
 import { BrainIcon, ChevronRightIcon } from 'lucide-react'
 
-/** Reasoning as the provider returns it: full traces for some models, summaries or nothing for others. */
 export function ReasoningBlock({ text, streaming }: { text: string; streaming: boolean }) {
   return (
     <details open={streaming || undefined} className="group/reasoning text-sm text-muted-foreground">

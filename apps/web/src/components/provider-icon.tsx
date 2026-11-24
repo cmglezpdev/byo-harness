@@ -8,7 +8,6 @@ import alibaba from '@lobehub/icons-static-svg/icons/qwen-color.svg?raw'
 import zai from '@lobehub/icons-static-svg/icons/zhipu-color.svg?raw'
 import { cn } from '@/lib/utils'
 
-// Keyed by ModelInfo.provider. Inline SVG so the mono OpenAI logo follows currentColor.
 const ICONS: Record<string, string> = {
   OpenAI: openai,
   Anthropic: anthropic,
@@ -26,7 +25,6 @@ export function ProviderIcon({ provider, className }: { provider: string; classN
     <span
       aria-hidden
       className={cn('inline-flex size-4 shrink-0 [&>svg]:size-full', className)}
-      // Static SVGs bundled from an npm package, not user input.
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   )

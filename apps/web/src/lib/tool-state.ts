@@ -6,7 +6,9 @@ function toolFailed(output: unknown): boolean {
   return typeof output === 'object' && output !== null && 'isError' in output && output.isError === true
 }
 
-export function toolState(part: ToolPart, status: ChatStatus) {
+export type ToolState = 'running' | 'interrupted' | 'approval' | 'approved' | 'denied' | 'error' | 'completed'
+
+export function toolState(part: ToolPart, status: ChatStatus): ToolState {
   const active = status === 'submitted' || status === 'streaming'
   switch (part.state) {
     case 'input-streaming':
@@ -15,7 +17,6 @@ export function toolState(part: ToolPart, status: ChatStatus) {
     case 'approval-requested':
       return 'approval'
     case 'approval-responded':
-      // Approved calls wait here until every permission in the step has a response.
       return part.approval.approved ? (active ? 'running' : 'approved') : 'denied'
     case 'output-denied':
       return 'denied'
@@ -30,4 +31,3 @@ export function toolState(part: ToolPart, status: ChatStatus) {
     }
   }
 }
-
