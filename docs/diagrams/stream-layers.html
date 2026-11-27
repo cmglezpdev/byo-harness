@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="diagram-size" content="1280x590">
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .stage { position: relative; width: 1200px; height: 450px; }
+  .lane { position: absolute; top: 0; height: 450px; border: 1.5px dashed var(--border); border-radius: 12px; }
+  .lane-title { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-weight: 600; color: var(--muted); font-size: 15px; }
+  .stage .box { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .stage .box .mono { font-size: 14px; }
+  .stage .box .note { font-size: 14px; color: inherit; opacity: 0.8; }
+  .stage svg { position: absolute; inset: 0; }
+  .edge { font-size: 14px; }
+  .nw { white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>Two streams, two message formats</h1>
+<p class="subtitle">Top row: the chunks of one request. Bottom row: what travels back before the next request.</p>
+
+<div class="stage">
+  <div class="lane" style="left:0; width:170px"><div class="lane-title">Provider</div></div>
+  <div class="lane" style="left:220px; width:480px"><div class="lane-title">Server</div></div>
+  <div class="lane" style="left:740px; width:460px"><div class="lane-title">Browser</div></div>
+
+  <div class="box model" style="left:12px; top:60px; width:146px; height:370px; text-align:center">
+    <div class="label">Model</div>
+    <div class="note">through the AI Gateway</div>
+  </div>
+
+  <div class="box server" style="left:230px; top:60px; width:224px; height:130px">
+    <div class="label">ToolLoopAgent.stream()</div>
+    <div class="mono">TextStreamPart</div>
+    <div class="note">text-delta, tool-call, <span class="nw">finish-step</span> with usage</div>
+  </div>
+  <div class="box server" style="left:470px; top:60px; width:224px; height:130px">
+    <div class="label">toUIMessageStream</div>
+    <div class="mono">UIMessageChunk</div>
+    <div class="note">adds messageId, metadata and tool states</div>
+  </div>
+
+  <div class="box client" style="left:752px; top:60px; width:136px; height:130px">
+    <div class="label">useChat</div>
+    <div class="note">folds chunks into messages</div>
+  </div>
+  <div class="box client" style="left:910px; top:60px; width:136px; height:130px">
+    <div class="label">UIMessage</div>
+    <div class="mono">.parts</div>
+    <div class="note">text, reasoning, tool-bash</div>
+  </div>
+  <div class="box client" style="left:1068px; top:60px; width:122px; height:130px">
+    <div class="label">Components</div>
+    <div class="note">render each part</div>
+  </div>
+
+  <div class="box server" style="left:230px; top:300px; width:224px; height:130px">
+    <div class="label">convertToModelMessages</div>
+    <div class="mono">ModelMessage[]</div>
+    <div class="note">inside createAgentUIStream</div>
+  </div>
+  <div class="box server" style="left:470px; top:300px; width:224px; height:130px">
+    <div class="label">applyChatAction</div>
+    <div class="mono">UIMessage[]</div>
+    <div class="note">history loaded from SQLite</div>
+  </div>
+
+  <div class="box client" style="left:752px; top:300px; width:294px; height:130px">
+    <div class="label">chat-transport.ts</div>
+    <div class="mono">{ type: "tool-approvals" }</div>
+    <div class="note">sends an action, not the message</div>
+  </div>
+  <div class="box client" style="left:1068px; top:300px; width:122px; height:130px">
+    <div class="label">useChat</div>
+    <div class="note">records the answer on the tool part</div>
+  </div>
+
+  <svg width="1200" height="450" viewBox="0 0 1200 450">
+    <defs>
+      <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/>
+      </marker>
+    </defs>
+    <!-- forward row -->
+    <path class="arrow" d="M158,125 L228,125" marker-end="url(#head)"/>
+    <path class="arrow" d="M454,125 L468,125" marker-end="url(#head)"/>
+    <path class="arrow" d="M694,125 L750,125" marker-end="url(#head)"/>
+    <text class="edge" x="721" y="115" text-anchor="middle">SSE</text>
+    <path class="arrow" d="M888,125 L908,125" marker-end="url(#head)"/>
+    <path class="arrow" d="M1046,125 L1066,125" marker-end="url(#head)"/>
+    <!-- user answers -->
+    <path class="arrow" d="M1129,190 L1129,298" marker-end="url(#head)"/>
+    <text class="edge" x="1118" y="240" text-anchor="end">user approves</text>
+    <text class="edge" x="1118" y="258" text-anchor="end">or denies</text>
+    <!-- return row -->
+    <path class="arrow" d="M1068,365 L1048,365" marker-end="url(#head)"/>
+    <path class="arrow" d="M752,365 L696,365" marker-end="url(#head)"/>
+    <text class="edge" x="723" y="355" text-anchor="middle">POST</text>
+    <path class="arrow" d="M470,365 L456,365" marker-end="url(#head)"/>
+    <path class="arrow" d="M230,365 L160,365" marker-end="url(#head)"/>
+    <text class="edge" x="195" y="355" text-anchor="middle">prompt</text>
+  </svg>
+</div>
+</body>
+</html>
