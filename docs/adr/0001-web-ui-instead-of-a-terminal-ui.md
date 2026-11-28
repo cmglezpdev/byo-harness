@@ -5,7 +5,7 @@
 
 ## Context
 
-byo-harness is a coding agent. It will run shell commands and read and write files on the developer's machine. Tools like that are usually command-line programs, and an earlier version of this project had a terminal UI built with Ink.
+eta-harness is a coding agent. It will run shell commands and read and write files on the developer's machine. Tools like that are usually command-line programs, and an earlier version of this project had a terminal UI built with Ink.
 
 Starting this version, I have to pick the interface again. The choice decides whether there is an HTTP boundary, which process runs the agent loop, and how the UI learns what the agent is doing while a turn runs.
 

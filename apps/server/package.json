@@ -1,5 +1,5 @@
 {
-  "name": "@byo/server",
+  "name": "@eta/server",
   "private": true,
   "type": "module",
   "scripts": {

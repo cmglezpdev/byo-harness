@@ -1,6 +1,6 @@
-# byo-harness
+# eta-harness
 
-byo-harness is a local coding agent with a web UI. The server runs a Vercel AI SDK `ToolLoopAgent` with shell and filesystem tools, and the browser streams each step and asks before the agent acts.
+eta-harness is a local coding agent with a web UI. The server runs a Vercel AI SDK `ToolLoopAgent` with shell and filesystem tools, and the browser streams each step and asks before the agent acts.
 
 It is a learning project in a narrow sense. I take each part of an agent harness on its own, build it, and write down why it is built that way and what I rejected. The project is in active development, and every decision so far has a record in [`docs/adr`](docs/adr/README.md).
 
@@ -75,9 +75,9 @@ pnpm dev               # starts server and web together
 
 Open http://localhost:5173.
 
-The server stores chats in `apps/server/data/byo.sqlite`. Set `DATABASE_PATH` in `.env` to use another file. A relative path resolves from `apps/server`.
+The server stores chats in `apps/server/data/eta.sqlite`. Set `DATABASE_PATH` in `.env` to use another file. A relative path resolves from `apps/server`.
 
-Run `pnpm typecheck` to type-check both apps. The tests run per app with `pnpm --filter @byo/server test` and `pnpm --filter @byo/web test`.
+Run `pnpm typecheck` to type-check both apps. The tests run per app with `pnpm --filter @eta/server test` and `pnpm --filter @eta/web test`.
 
 ## Debug the backend
 
@@ -91,7 +91,7 @@ part.type === "finish"
 
 Send a chat message. Execution pauses there when the response finishes. Inspect `part` in Variables or add `part.totalUsage` to Watch. For per-step usage, use `part.type === "finish-step"` and inspect `part.usage`. Press F5 to resume. Breakpoints live in the editor, so the code needs no `debugger` statements or logging.
 
-To attach to a backend started from a terminal, run `pnpm --filter @byo/server dev:debug`, then select **Backend: attach to port 9229** and press F5. Start the frontend separately with `pnpm --filter @byo/web dev`. The inspector listens only on `127.0.0.1:9229` and reconnects after a backend restart. Other Node inspector clients can connect to the same port.
+To attach to a backend started from a terminal, run `pnpm --filter @eta/server dev:debug`, then select **Backend: attach to port 9229** and press F5. Start the frontend separately with `pnpm --filter @eta/web dev`. The inspector listens only on `127.0.0.1:9229` and reconnects after a backend restart. Other Node inspector clients can connect to the same port.
 
 ## Status and what is next
 

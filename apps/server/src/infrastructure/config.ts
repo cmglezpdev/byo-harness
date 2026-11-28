@@ -11,6 +11,6 @@ export function loadConfig(): Config {
   }
   return {
     port: Number(process.env.PORT ?? 3001),
-    databasePath: process.env.DATABASE_PATH ?? resolve(import.meta.dirname, "../../data/byo.sqlite"),
+    databasePath: process.env.DATABASE_PATH ?? resolve(import.meta.dirname, "../../data/eta.sqlite"),
   };
 }
