@@ -59,7 +59,7 @@ Each record states one decision, the alternatives and the reason. The [ADR index
 | [0004](docs/adr/0004-toolloopagent-as-the-abstraction-level.md) | `ToolLoopAgent` as the abstraction level. Not a framework above it, not a hand-written loop below it. |
 | [0005](docs/adr/0005-permission-modes-enforced-on-the-server.md) | Three permission modes, enforced on the server. |
 | [0006](docs/adr/0006-server-owns-the-history-client-sends-actions.md) | The server owns the history. The client sends one action per request. |
-| [0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md) | The chat title travels as a data part in the response stream, not by polling. Replacement pending since 0008. |
+| [0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md) | The chat title travels as a data part in the response stream, not by polling. |
 | [0008](docs/adr/0008-resumable-streams-separate-the-run-from-the-connection.md) | Resumable streams. A run is separate from the connection, so chats keep running in the background. |
 | [0009](docs/adr/0009-file-writes-approved-by-reviewed-diff.md) | File writes are approved against a reviewed diff. |
 

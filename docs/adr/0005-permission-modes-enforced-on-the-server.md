@@ -5,29 +5,27 @@
 
 ## Context
 
-`bash` runs any command and `write_file` overwrites any file ([ADR 0002](0002-run-locally-as-a-coding-agent.md)). The user needs a say before calls like these run. The model only asks for a call, and the server runs it through the AI SDK, so something between the ask and the run has to decide.
+`bash` runs any command and `write_file` overwrites any file ([ADR 0002](0002-run-locally-as-a-coding-agent.md)). The user needs a say before calls like these run. The model only asks for a call. The server runs it through the AI SDK, so something between the ask and the run has to decide.
 
 ## Decision
 
-There are three permission modes. `supervised` asks before every tool call, `read-only` asks before any tool not marked read-only, and `full-access` never asks. Each tool declares one boolean, `readOnly`, and [`requiresApproval`](../../apps/server/src/domain/permissions.ts) maps mode and flag to ask or run.
+There are three permission modes. `full-access` runs every tool call. `read-only` runs the tools marked read-only and asks before the rest. `supervised` asks before every call. Each tool declares one boolean, `readOnly`, and [`requiresApproval`](../../apps/server/src/domain/permissions.ts) maps the mode and the flag to ask or run.
 
-The browser chooses the mode and shows the approval card. The server decides. The mode travels in every turn request, and `prepareCall` in [`agent.ts`](../../apps/server/src/infrastructure/ai/agent.ts) turns it into the SDK's `toolApproval` map for that request.
+The browser picks the mode and sends it with every request. The server decides. `prepareCall` in [`agent.ts`](../../apps/server/src/infrastructure/ai/agent.ts) turns the mode into the SDK's `toolApproval` map for that request. [Tools and permissions](../tools-and-permissions.md#three-permission-modes) describes how that map works and how an approval travels between browser and server.
 
 ## Why
 
-The model cannot run anything, so the check belongs where the tool runs. The server is the process that would call `execute`. With the rule there, no client and no model output gets a call past it without a person saying yes. The browser only renders the question and returns the answer.
+The model cannot run anything. The server runs the tools, so the check belongs where the tool runs. The server is the process that would call `execute`, and a call the mode holds back does not reach it until a person answers. The browser shows the question and returns the answer. It cannot run a call on its own.
 
-One boolean per tool keeps the rule small enough to read in one function. `requiresApproval` is a three-case switch, and it shows which tools run in which mode without opening the tools.
+Three levels cover the choices I want. Everything runs, only reads run on their own, or nothing runs without asking. One flag per tool is enough to express them.
 
-The mode travels with each request so the user can change it mid-chat. `permissionMode` is in `callOptionsSchema` and in `turnRequestSchema` ([`schemas.ts`](../../apps/server/src/presentation/schemas.ts)), and the permission picker's current value goes with every message and every approval answer. A chat can start in `supervised` and move to `full-access` later with no server state to update.
-
-A tool that may run gets `undefined`, not `"approved"`. The commit that added the modes records why: `"approved"` also runs the tool but adds an automatic approval part to every call.
+The mode is chosen per request, so it travels with each request as a call option, next to the model and the effort. The permission picker's current value goes with every message and every approval answer. A chat can start in `supervised` and switch to `full-access` halfway through, and the server keeps no mode of its own to update.
 
 ## Alternatives I considered
 
-Deciding in the browser, with the server asking on every call and the browser answering the safe ones itself. The rule would live in the client, away from where the tool runs. Every automatic answer would also cost a second request, because an approval request always ends the run.
+Deciding in the browser, with the server asking on every call and the browser answering the safe ones itself. The rule would live in the client, away from where the tool runs. Every automatic answer would also cost a second request, because an approval request ends the run.
 
-A per-tool or per-command allowlist, the way real coding agents allow `git status` but not `git push`. It needs a matcher per tool, and for `bash` a reading of the shell command. The rule would stop fitting in one function.
+A per-tool or per-command allowlist, the way larger coding agents allow `git status` but not `git push`. It needs a matcher per tool, and for `bash` a reading of the shell command. The rule would stop fitting in one function.
 
 A static `needsApproval` on each tool. The SDK supports it, but a value fixed on the tool cannot follow a mode chosen per request.
 
@@ -40,5 +38,3 @@ A static `needsApproval` on each tool. The SDK supports it, but a value fixed on
 `readOnly` is the tool author's claim. Nothing checks that a read-only tool writes nothing.
 
 There is no "allow for this session". Each call asks on its own, and after a denial the model can call the same tool again and ask again.
-
-Changing the mode does not reopen a pending question. The SDK evaluates the rule again when the answer arrives, but only an automatic denial could override the user, and no mode produces one. The pending call must still be answered, because the server refuses a new message while an approval is pending.
