@@ -59,7 +59,7 @@ Each record states one decision, the alternatives and the reason. The [ADR index
 | [0004](docs/adr/0004-toolloopagent-as-the-abstraction-level.md) | `ToolLoopAgent` as the abstraction level. Not a framework above it, not a hand-written loop below it. |
 | [0005](docs/adr/0005-permission-modes-enforced-on-the-server.md) | Three permission modes, enforced on the server. |
 | [0006](docs/adr/0006-server-owns-the-history-client-sends-actions.md) | The server owns the history. The client sends one action per request. |
-| [0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md) | The chat title travels as a data part in the response stream, not by polling. |
+| [0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md) | The chat title travels as a data part in the response stream, not by polling. Replacement pending since 0008. |
 | [0008](docs/adr/0008-resumable-streams-separate-the-run-from-the-connection.md) | Resumable streams. A run is separate from the connection, so chats keep running in the background. |
 | [0009](docs/adr/0009-file-writes-approved-by-reviewed-diff.md) | File writes are approved against a reviewed diff. |
 
@@ -107,7 +107,7 @@ The project is in development. I build it in this order, one concept at a time:
 
 Known open problems:
 
-- Since streams became resumable, the chat title does not update live in every case. See [ADR 0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md) and [ADR 0008](docs/adr/0008-resumable-streams-separate-the-run-from-the-connection.md).
+- The chat title does not update live in every case. Sending it on the chat's stream ([ADR 0007](docs/adr/0007-chat-title-as-a-data-part-in-the-stream.md)) worked until runs became resumable ([ADR 0008](docs/adr/0008-resumable-streams-separate-the-run-from-the-connection.md)). A new delivery for the title is planned and will get its own ADR.
 - Regenerating a response is not supported yet. The transport in [`chat-transport.ts`](apps/web/src/api/chat-transport.ts) rejects that request.
 - Runs live in server memory. A server restart drops any run in progress, and the server saves a response only when its run ends.
 - Tools run as the server process on the real machine, with no sandbox and no limit on paths or working directory. The permission modes are the only guard.

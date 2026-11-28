@@ -8,7 +8,7 @@ An ADR in this repo records one decision, the alternatives I considered and the 
 4. [`ToolLoopAgent` as the abstraction level](0004-toolloopagent-as-the-abstraction-level.md). Not a framework above it, not a hand-written loop below it.
 5. [Three permission modes, enforced on the server](0005-permission-modes-enforced-on-the-server.md).
 6. [The server owns the history](0006-server-owns-the-history-client-sends-actions.md). The client sends one action per request.
-7. [The chat title as a data part in the stream](0007-chat-title-as-a-data-part-in-the-stream.md). The title travels in the response stream, not by polling.
+7. [The chat title as a data part in the stream](0007-chat-title-as-a-data-part-in-the-stream.md). The title travels in the response stream, not by polling. Replacement pending since 0008.
 8. [Resumable streams](0008-resumable-streams-separate-the-run-from-the-connection.md). A run is separate from the connection, so chats keep running in the background.
 9. [File writes approved against a reviewed diff](0009-file-writes-approved-by-reviewed-diff.md).
 

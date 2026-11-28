@@ -1,6 +1,6 @@
 # 7. Send the generated chat title as a data part in the chat stream
 
-- Status: accepted
+- Status: accepted, replacement pending. [ADR 0008](0008-resumable-streams-separate-the-run-from-the-connection.md) removed the assumption this decision rests on. A later ADR will record the new way to deliver the title and supersede this one.
 - Date: 2026-11-17
 
 ## Context
@@ -43,7 +43,9 @@ A second connection for notifications, SSE or a WebSocket that the whole app lis
 
 The stream stays open until `nameChat` returns, so the chat can show `streaming` after the agent finished. A failure, the timeout or a stop leaves the provisional title, which **Regenerate title** in the sidebar menu can replace.
 
-The title reaches the browser only if someone reads that chat's stream to the end. That held while the stream and the run died together. [ADR 0008](0008-resumable-streams-separate-the-run-from-the-connection.md) separated them, and since then the title can get lost. This is open.
+The title reaches the browser only if someone reads that chat's stream to the end. When I made this decision that was always true, because the stream and the run died together, and the title updated every time. [ADR 0008](0008-resumable-streams-separate-the-run-from-the-connection.md) separated the run from the connection on purpose, so chats can keep running in the background. That removed the assumption, and this way of delivering the title is no longer reliable. I am not patching it. The title needs a delivery that does not depend on one chat's stream, and a later ADR will record it.
+
+This is how the event gets lost today.
 
 ![Sequence diagram in which the user leaves a new chat before its title is ready, the server saves the title and writes the event into a run with no subscriber, and on return the stream endpoint answers 204, so the sidebar keeps the provisional title](../diagrams/chat-title-lost-event.png)
 
@@ -53,4 +55,4 @@ The title reaches the browser only if someone reads that chat's stream to the en
 4. If the user returns while the run is still going, `GET /api/chat/A/stream` replays the buffer, title included. `onData` fires and the sidebar is fixed.
 5. If the user returns after the run ended, the endpoint answers 204. `Chat.resumeStream` returns without calling `onData` or `onFinish`, and the history request does not touch the list.
 
-In case 5 the database has the right title and the sidebar does not, until something else calls `refresh()`. Another chat's `onFinish`, a rename, archive or delete, or a page reload all do. The title is saved before the event is written, so the fix only has to reload the list at the moments the event cannot reach it.
+In case 5 the database has the right title and the sidebar does not, until something else calls `refresh()`. Another chat's `onFinish`, a rename, archive or delete, or a page reload all do.

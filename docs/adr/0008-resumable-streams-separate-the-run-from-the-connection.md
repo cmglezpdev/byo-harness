@@ -46,4 +46,4 @@ A client that returns to a running chat is `ready` until the GET answers. A send
 
 Opening a chat sends two independent requests, one for saved messages and one for the run. Two cases there are untested. One is a history response that lands in the middle of a replay. The other is resuming a run that continues a message after a tool approval.
 
-The chat title broke. It travels as an event on the chat's stream ([ADR 0007](0007-chat-title-as-a-data-part-in-the-stream.md)), and that design assumed someone reads the stream until the end. If the user leaves before the title arrives and returns after the run ended, the sidebar keeps the provisional title. This is not fixed yet.
+This decision makes [ADR 0007](0007-chat-title-as-a-data-part-in-the-stream.md) obsolete. The chat title travels as an event on the chat's stream, and that design assumed someone reads the stream until the end. A run that outlives its connection breaks that assumption. If the user leaves before the title arrives and returns after the run ended, the sidebar keeps the provisional title. I accepted that cost for background chats. The title needs a new delivery, which a later ADR will record.
