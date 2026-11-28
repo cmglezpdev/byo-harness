@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="diagram-size" content="1100x860">
+<title>Agent loop</title>
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .stage { position: relative; width: 1020px; height: 740px; }
+  .stage > .box {
+    position: absolute;
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  .stage > .box .label { font-size: 17px; }
+  .stage > .box .sub { font-size: 14px; margin-top: 3px; }
+  .decision { border-style: dashed; }
+  svg.overlay { position: absolute; inset: 0; overflow: visible; }
+  svg.overlay text { font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>The agent loop</h1>
+<p class="subtitle">One turn. The model is called again after every round of tool results.</p>
+
+<div class="stage">
+  <div class="box client" style="left: 300px; top: 0; height: 70px;">
+    <div class="label">User message</div>
+    <div class="sub">starts the turn</div>
+  </div>
+
+  <div class="box model" style="left: 300px; top: 110px; height: 90px;">
+    <div class="label">Call the model</div>
+    <div class="sub">full history + tool list</div>
+  </div>
+
+  <div class="box server decision" style="left: 300px; top: 250px; height: 80px;">
+    <div class="label">Reply has tool calls?</div>
+    <div class="sub">the test, not the finish reason</div>
+  </div>
+
+  <div class="box tool" style="left: 300px; top: 380px; height: 80px;">
+    <div class="label">Run the tools</div>
+    <div class="sub">none if the reply was cut off</div>
+  </div>
+
+  <div class="box server" style="left: 300px; top: 510px; height: 80px;">
+    <div class="label">Append results to history</div>
+    <div class="sub">tool calls and their outputs</div>
+  </div>
+
+  <div class="box server decision" style="left: 300px; top: 640px; height: 80px;">
+    <div class="label">Stop condition met?</div>
+    <div class="sub"><span class="mono">isStepCount(20)</span> by default</div>
+  </div>
+
+  <div class="box" style="left: 720px; top: 250px; height: 80px;">
+    <div class="label">Turn ends</div>
+    <div class="sub">the reply is the final answer</div>
+  </div>
+
+  <div class="box danger" style="left: 720px; top: 640px; height: 80px;">
+    <div class="label">Turn ends early</div>
+    <div class="sub">the step limit was reached</div>
+  </div>
+
+  <svg class="overlay" width="1020" height="740" viewBox="0 0 1020 740">
+    <defs>
+      <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/>
+      </marker>
+    </defs>
+
+    <!-- vertical spine -->
+    <line class="arrow" x1="460" y1="70" x2="460" y2="108" marker-end="url(#head)"/>
+    <line class="arrow" x1="460" y1="200" x2="460" y2="248" marker-end="url(#head)"/>
+    <line class="arrow" x1="460" y1="330" x2="460" y2="378" marker-end="url(#head)"/>
+    <line class="arrow" x1="460" y1="460" x2="460" y2="508" marker-end="url(#head)"/>
+    <line class="arrow" x1="460" y1="590" x2="460" y2="638" marker-end="url(#head)"/>
+    <text x="474" y="360">yes</text>
+    <text x="474" y="230" class="muted">text and tool calls</text>
+
+    <!-- exits -->
+    <line class="arrow" x1="620" y1="290" x2="718" y2="290" marker-end="url(#head)"/>
+    <text x="654" y="280">no</text>
+    <line class="arrow" x1="620" y1="680" x2="718" y2="680" marker-end="url(#head)"/>
+    <text x="652" y="670">yes</text>
+
+    <!-- loop back -->
+    <path class="arrow" d="M300,680 L200,680 L200,155 L298,155" marker-end="url(#head)"/>
+    <text x="186" y="420" text-anchor="end">no, take the</text>
+    <text x="186" y="440" text-anchor="end">next step and</text>
+    <text x="186" y="460" text-anchor="end">resend the</text>
+    <text x="186" y="480" text-anchor="end">whole history</text>
+  </svg>
+</div>
+</body>
+</html>

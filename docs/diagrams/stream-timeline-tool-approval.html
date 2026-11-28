@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="diagram-size" content="1100x1438">
+<link rel="stylesheet" href="diagram.css">
+<style>
+  svg text { dominant-baseline: auto; }
+</style>
+</head>
+<body>
+<h1>A tool call that needs approval takes two requests</h1>
+<p class="subtitle">UI message stream chunks, in order. The run ends at the approval and a new request continues the same message.</p>
+<svg width="1020" height="1288" viewBox="0 0 1020 1288"><defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/></marker></defs>
+<line class="lifeline" x1="110" y1="40" x2="110" y2="1288"/>
+<line class="lifeline" x1="560" y1="40" x2="560" y2="1288"/>
+<line class="lifeline" x1="920" y1="40" x2="920" y2="1288"/>
+<rect x="35" y="0" width="150" height="40" rx="10" style="fill:var(--client);stroke:var(--border);stroke-width:1.5"/>
+<text x="110" y="26" text-anchor="middle" font-size="16" font-weight="650" style="fill:var(--client-ink)">Browser</text>
+<rect x="485" y="0" width="150" height="40" rx="10" style="fill:var(--server);stroke:var(--border);stroke-width:1.5"/>
+<text x="560" y="26" text-anchor="middle" font-size="16" font-weight="650" style="fill:var(--server-ink)">Server</text>
+<rect x="845" y="0" width="150" height="40" rx="10" style="fill:var(--model);stroke:var(--border);stroke-width:1.5"/>
+<text x="920" y="26" text-anchor="middle" font-size="16" font-weight="650" style="fill:var(--model-ink)">Model</text>
+<line x1="0" y1="80" x2="1020" y2="80" style="stroke:var(--ink);stroke-width:1.2;stroke-dasharray:6 5"/>
+<rect x="360.0" y="66" width="300" height="28" rx="14" style="fill:#fff;stroke:var(--ink);stroke-width:1.2"/>
+<text x="510.0" y="85" text-anchor="middle" font-size="15" font-weight="650">Request 1</text>
+<path class="arrow" d="M110,130 L560,130" marker-end="url(#head)"/>
+<text class="mono" x="335.0" y="122" text-anchor="middle" font-size="15">POST {type:"user-message"}</text>
+<path class="arrow" d="M560,170 L920,170" marker-end="url(#head)"/>
+<text x="740.0" y="162" text-anchor="middle" font-size="15">model call 1</text>
+<path class="arrow" d="M920,210 L560,210" marker-end="url(#head)"/>
+<text x="740.0" y="202" text-anchor="middle" font-size="15">tool-call bash</text>
+<rect x="410.0" y="228" width="300" height="50" rx="8" style="fill:var(--server);stroke:var(--border);stroke-width:1.5"/>
+<text x="560" y="248.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:var(--server-ink)">toolApproval: user approval</text>
+<text x="560" y="268.0" text-anchor="middle" font-size="15" style="fill:var(--server-ink)">SDK emits tool-approval-request</text>
+<path class="arrow" d="M560,312 L110,312" marker-end="url(#head)"/>
+<text x="335.0" y="304" text-anchor="middle" font-size="15">SSE</text>
+<rect x="150" y="320" width="370" height="212" rx="8" style="fill:var(--panel);stroke:var(--border);stroke-width:1.2"/>
+<text class="mono" x="166" y="345" text-anchor="start" font-size="15">start</text>
+<text class="muted" x="506" y="345" text-anchor="end" font-size="14">new messageId</text>
+<text class="mono" x="166" y="367" text-anchor="start" font-size="15">start-step</text>
+<text class="mono" x="166" y="389" text-anchor="start" font-size="15">tool-input-start</text>
+<text class="mono" x="166" y="411" text-anchor="start" font-size="15">tool-input-delta</text>
+<text class="muted" x="506" y="411" text-anchor="end" font-size="14">partial JSON</text>
+<text class="mono" x="166" y="433" text-anchor="start" font-size="15">tool-input-available</text>
+<text class="muted" x="506" y="433" text-anchor="end" font-size="14">full input</text>
+<text class="mono" x="166" y="455" text-anchor="start" font-size="15">tool-approval-request</text>
+<text class="muted" x="506" y="455" text-anchor="end" font-size="14">approval card</text>
+<text class="mono" x="166" y="477" text-anchor="start" font-size="15">message-metadata</text>
+<text class="muted" x="506" y="477" text-anchor="end" font-size="14">step usage</text>
+<text class="mono" x="166" y="499" text-anchor="start" font-size="15">finish-step</text>
+<text class="mono" x="166" y="521" text-anchor="start" font-size="15">finish</text>
+<text class="muted" x="506" y="521" text-anchor="end" font-size="14">tool-calls</text>
+<rect x="410.0" y="550" width="300" height="50" rx="8" style="fill:var(--server);stroke:var(--border);stroke-width:1.5"/>
+<text x="560" y="570.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:var(--server-ink)">onEnd saves the message</text>
+<text x="560" y="590.0" text-anchor="middle" font-size="15" style="fill:var(--server-ink)">tool part: approval-requested</text>
+<rect x="10.0" y="620" width="200" height="50" rx="8" style="fill:var(--client);stroke:var(--border);stroke-width:1.5"/>
+<text x="110" y="640.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:var(--client-ink)">User clicks Approve</text>
+<text x="110" y="660.0" text-anchor="middle" font-size="15" style="fill:var(--client-ink)">addToolApprovalResponse</text>
+<line x1="0" y1="710" x2="1020" y2="710" style="stroke:var(--ink);stroke-width:1.2;stroke-dasharray:6 5"/>
+<rect x="360.0" y="696" width="300" height="28" rx="14" style="fill:#fff;stroke:var(--ink);stroke-width:1.2"/>
+<text x="510.0" y="715" text-anchor="middle" font-size="15" font-weight="650">Request 2</text>
+<path class="arrow" d="M110,760 L560,760" marker-end="url(#head)"/>
+<text class="mono" x="335.0" y="752" text-anchor="middle" font-size="15">POST {type:"tool-approvals"}</text>
+<rect x="410.0" y="778" width="300" height="50" rx="8" style="fill:var(--server);stroke:var(--border);stroke-width:1.5"/>
+<text x="560" y="798.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:var(--server-ink)">applyChatAction on SQLite history</text>
+<text x="560" y="818.0" text-anchor="middle" font-size="15" style="fill:var(--server-ink)">convertToModelMessages</text>
+<rect x="410.0" y="842" width="300" height="50" rx="8" style="fill:var(--tool);stroke:var(--border);stroke-width:1.5"/>
+<text x="560" y="862.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:var(--tool-ink)">bash runs on the server</text>
+<text x="560" y="882.0" text-anchor="middle" font-size="15" style="fill:var(--tool-ink)">before model call 2</text>
+<path class="arrow" d="M560,926 L110,926" marker-end="url(#head)"/>
+<text x="335.0" y="918" text-anchor="middle" font-size="15">SSE</text>
+<rect x="150" y="934" width="370" height="58" rx="8" style="fill:var(--panel);stroke:var(--border);stroke-width:1.2"/>
+<text class="mono" x="166" y="959" text-anchor="start" font-size="15">start</text>
+<text class="muted" x="506" y="959" text-anchor="end" font-size="14">same messageId</text>
+<text class="mono" x="166" y="981" text-anchor="start" font-size="15">tool-output-available</text>
+<text class="muted" x="506" y="981" text-anchor="end" font-size="14">tool result</text>
+<path class="arrow" d="M560,1022 L920,1022" marker-end="url(#head)"/>
+<text x="740.0" y="1014" text-anchor="middle" font-size="15">model call 2: tool-call + tool-result</text>
+<path class="arrow" d="M920,1062 L560,1062" marker-end="url(#head)"/>
+<text x="740.0" y="1054" text-anchor="middle" font-size="15">text</text>
+<path class="arrow" d="M560,1096 L110,1096" marker-end="url(#head)"/>
+<text x="335.0" y="1088" text-anchor="middle" font-size="15">SSE, same response</text>
+<rect x="150" y="1104" width="370" height="168" rx="8" style="fill:var(--panel);stroke:var(--border);stroke-width:1.2"/>
+<text class="mono" x="166" y="1129" text-anchor="start" font-size="15">start-step</text>
+<text class="mono" x="166" y="1151" text-anchor="start" font-size="15">text-start</text>
+<text class="mono" x="166" y="1173" text-anchor="start" font-size="15">text-delta</text>
+<text class="muted" x="506" y="1173" text-anchor="end" font-size="14">answer text</text>
+<text class="mono" x="166" y="1195" text-anchor="start" font-size="15">text-end</text>
+<text class="mono" x="166" y="1217" text-anchor="start" font-size="15">message-metadata</text>
+<text class="muted" x="506" y="1217" text-anchor="end" font-size="14">step usage</text>
+<text class="mono" x="166" y="1239" text-anchor="start" font-size="15">finish-step</text>
+<text class="mono" x="166" y="1261" text-anchor="start" font-size="15">finish</text>
+<text class="muted" x="506" y="1261" text-anchor="end" font-size="14">stop</text>
+</svg>
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="diagram-size" content="1200x1000">
+<title>Tool approval flow</title>
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .lane-client { fill: var(--client); stroke: #93c5fd; stroke-width: 1.5; }
+  .lane-server { fill: var(--server); stroke: #86efac; stroke-width: 1.5; }
+  .lane-model { fill: var(--model); stroke: #c4b5fd; stroke-width: 1.5; }
+  .lane-tool { fill: var(--tool); stroke: #fcd34d; stroke-width: 1.5; }
+  .lane-plain { fill: var(--panel); stroke: var(--border); stroke-width: 1.5; }
+  .head { font-size: 17px; font-weight: 650; }
+  .t-client { fill: var(--client-ink); }
+  .t-server { fill: var(--server-ink); }
+  .t-model { fill: var(--model-ink); }
+  .t-tool { fill: var(--tool-ink); }
+  .msg { font-size: 15px; }
+  .small { font-size: 14px; }
+  .phase { font-size: 14px; font-weight: 650; fill: var(--muted); letter-spacing: 0.04em; }
+  .divider { stroke: var(--border); stroke-width: 1.5; }
+  .arrowhead { fill: var(--line); }
+</style>
+</head>
+<body>
+<h1>One tool call that needs approval</h1>
+<p class="subtitle"><code>write_file</code> in <code>supervised</code> mode. Two requests, and nothing waits on the server between them.</p>
+<svg width="1120" height="880" viewBox="0 0 1120 880" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="arrowhead"/>
+    </marker>
+  </defs>
+
+  <!-- participants -->
+  <rect x="80" y="0" width="200" height="44" rx="10" class="lane-client"/>
+  <text x="180" y="28" text-anchor="middle" class="head t-client">Browser</text>
+  <rect x="460" y="0" width="200" height="44" rx="10" class="lane-server"/>
+  <text x="560" y="28" text-anchor="middle" class="head t-server">Server</text>
+  <rect x="860" y="0" width="200" height="44" rx="10" class="lane-model"/>
+  <text x="960" y="28" text-anchor="middle" class="head t-model">Model</text>
+
+  <line x1="180" y1="44" x2="180" y2="880" class="lifeline"/>
+  <line x1="560" y1="44" x2="560" y2="880" class="lifeline"/>
+  <line x1="960" y1="44" x2="960" y2="880" class="lifeline"/>
+
+  <!-- request 1 -->
+  <text x="0" y="78" class="phase">REQUEST 1</text>
+
+  <line x1="180" y1="104" x2="556" y2="104" class="arrow" marker-end="url(#ah)"/>
+  <text x="368" y="94" text-anchor="middle" class="msg">user message, <tspan class="mono">permissionMode</tspan></text>
+
+  <line x1="560" y1="148" x2="956" y2="148" class="arrow" marker-end="url(#ah)"/>
+  <text x="760" y="138" text-anchor="middle" class="msg">history and tool definitions</text>
+
+  <line x1="960" y1="192" x2="564" y2="192" class="arrow" marker-end="url(#ah)"/>
+  <text x="760" y="182" text-anchor="middle" class="msg">tool call <tspan class="mono">write_file</tspan></text>
+
+  <rect x="400" y="212" width="320" height="64" rx="10" class="lane-server"/>
+  <text x="560" y="238" text-anchor="middle" class="msg t-server"><tspan class="mono">requiresApproval</tspan> is true</text>
+  <text x="560" y="262" text-anchor="middle" class="small t-server"><tspan class="mono">review</tspan> builds the diff, tool not run</text>
+
+  <line x1="556" y1="316" x2="184" y2="316" class="arrow" marker-end="url(#ah)"/>
+  <text x="368" y="296" text-anchor="middle" class="msg">approval request with the diff</text>
+  <text x="368" y="336" text-anchor="middle" class="small muted">part is <tspan class="mono">approval-requested</tspan></text>
+
+  <rect x="400" y="356" width="320" height="40" rx="10" class="lane-plain"/>
+  <text x="560" y="382" text-anchor="middle" class="small">saves the message, run ends</text>
+
+  <rect x="40" y="420" width="280" height="64" rx="10" class="lane-client"/>
+  <text x="180" y="446" text-anchor="middle" class="msg t-client">approval card shows the diff</text>
+  <text x="180" y="470" text-anchor="middle" class="small t-client">user clicks Approve</text>
+
+  <line x1="0" y1="512" x2="1120" y2="512" class="divider"/>
+
+  <!-- request 2 -->
+  <text x="0" y="546" class="phase">REQUEST 2</text>
+
+  <line x1="180" y1="572" x2="556" y2="572" class="arrow" marker-end="url(#ah)"/>
+  <text x="368" y="562" text-anchor="middle" class="msg"><tspan class="mono">tool-approvals</tspan> action</text>
+  <text x="368" y="592" text-anchor="middle" class="small muted"><tspan class="mono">{ approvalId, approved: true }</tspan></text>
+
+  <rect x="400" y="608" width="320" height="64" rx="10" class="lane-server"/>
+  <text x="560" y="634" text-anchor="middle" class="msg t-server"><tspan class="mono">answerApprovals</tspan> checks the answers</text>
+  <text x="560" y="658" text-anchor="middle" class="small t-server">SDK checks the rule again</text>
+
+  <rect x="400" y="688" width="320" height="64" rx="10" class="lane-tool"/>
+  <text x="560" y="714" text-anchor="middle" class="msg t-tool"><tspan class="mono">execute</tspan> runs on the server</text>
+  <text x="560" y="738" text-anchor="middle" class="small t-tool">hash check, then the write</text>
+
+  <line x1="556" y1="784" x2="184" y2="784" class="arrow" marker-end="url(#ah)"/>
+  <text x="368" y="774" text-anchor="middle" class="msg">tool output</text>
+
+  <line x1="560" y1="784" x2="956" y2="784" class="arrow" marker-end="url(#ah)"/>
+  <text x="760" y="774" text-anchor="middle" class="msg">history with the tool result</text>
+
+  <line x1="960" y1="828" x2="564" y2="828" class="arrow" marker-end="url(#ah)"/>
+  <text x="760" y="818" text-anchor="middle" class="msg">final text</text>
+
+  <line x1="556" y1="868" x2="184" y2="868" class="arrow" marker-end="url(#ah)"/>
+  <text x="368" y="858" text-anchor="middle" class="msg">text, then the stream ends</text>
+</svg>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="diagram-size" content="1200x520">
+<title>Tool part states</title>
+<link rel="stylesheet" href="diagram.css">
+<style>
+  .s-plain { fill: var(--panel); stroke: var(--border); stroke-width: 1.5; }
+  .s-client { fill: var(--client); stroke: #93c5fd; stroke-width: 1.5; }
+  .s-server { fill: var(--server); stroke: #86efac; stroke-width: 1.5; }
+  .s-tool { fill: var(--tool); stroke: #fcd34d; stroke-width: 1.5; }
+  .s-danger { fill: var(--danger); stroke: #fca5a5; stroke-width: 1.5; }
+  .state { font-size: 16px; }
+  .t-client { fill: var(--client-ink); }
+  .t-server { fill: var(--server-ink); }
+  .t-tool { fill: var(--tool-ink); }
+  .t-danger { fill: var(--danger-ink); }
+  .edge { font-size: 14px; }
+  .arrowhead { fill: var(--line); }
+  .legend { margin-top: 18px; color: var(--muted); font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>States of a tool part</h1>
+<p class="subtitle">The <code>state</code> field of one tool call in the assistant message.</p>
+<svg width="1120" height="330" viewBox="0 0 1120 330" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="arrowhead"/>
+    </marker>
+  </defs>
+
+  <!-- input states -->
+  <rect x="0" y="60" width="190" height="52" rx="10" class="s-plain"/>
+  <text x="95" y="91" text-anchor="middle" class="state mono">input-streaming</text>
+  <rect x="240" y="60" width="190" height="52" rx="10" class="s-plain"/>
+  <text x="335" y="91" text-anchor="middle" class="state mono">input-available</text>
+  <line x1="190" y1="86" x2="236" y2="86" class="arrow" marker-end="url(#ah)"/>
+
+  <!-- tool runs -->
+  <rect x="590" y="60" width="200" height="52" rx="10" class="s-tool"/>
+  <text x="690" y="91" text-anchor="middle" class="state t-tool"><tspan class="mono">execute</tspan> runs</text>
+  <line x1="430" y1="86" x2="586" y2="86" class="arrow" marker-end="url(#ah)"/>
+  <text x="515" y="76" text-anchor="middle" class="edge">no approval needed</text>
+
+  <!-- outputs -->
+  <rect x="900" y="0" width="220" height="52" rx="10" class="s-server"/>
+  <text x="1010" y="31" text-anchor="middle" class="state mono t-server">output-available</text>
+  <rect x="900" y="120" width="220" height="52" rx="10" class="s-danger"/>
+  <text x="1010" y="151" text-anchor="middle" class="state mono t-danger">output-error</text>
+  <line x1="790" y1="76" x2="896" y2="30" class="arrow" marker-end="url(#ah)"/>
+  <text x="832" y="40" text-anchor="middle" class="edge">returns</text>
+  <line x1="790" y1="96" x2="896" y2="142" class="arrow" marker-end="url(#ah)"/>
+  <text x="832" y="140" text-anchor="middle" class="edge">throws</text>
+
+  <!-- approval path -->
+  <rect x="230" y="250" width="210" height="52" rx="10" class="s-client"/>
+  <text x="335" y="281" text-anchor="middle" class="state mono t-client">approval-requested</text>
+  <line x1="335" y1="112" x2="335" y2="246" class="arrow" marker-end="url(#ah)"/>
+  <text x="347" y="186" class="edge">approval needed</text>
+
+  <rect x="590" y="250" width="200" height="52" rx="10" class="s-client"/>
+  <text x="690" y="281" text-anchor="middle" class="state mono t-client">approval-responded</text>
+  <line x1="440" y1="276" x2="586" y2="276" class="arrow" marker-end="url(#ah)"/>
+  <text x="513" y="266" text-anchor="middle" class="edge">user answers</text>
+  <text x="513" y="296" text-anchor="middle" class="edge muted">between requests</text>
+
+  <line x1="690" y1="250" x2="690" y2="116" class="arrow" marker-end="url(#ah)"/>
+  <text x="702" y="186" class="edge">approved, next request</text>
+
+  <rect x="900" y="250" width="220" height="52" rx="10" class="s-plain"/>
+  <text x="1010" y="281" text-anchor="middle" class="state mono">output-denied</text>
+  <line x1="790" y1="276" x2="896" y2="276" class="arrow" marker-end="url(#ah)"/>
+  <text x="843" y="266" text-anchor="middle" class="edge">denied</text>
+</svg>
+<p class="legend">Input that fails the schema goes from <code>input-streaming</code> straight to <code>output-error</code>.</p>
+</body>
+</html>
