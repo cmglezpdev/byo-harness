@@ -112,7 +112,7 @@ test("a paused approval is stored, answered by id, and the same assistant messag
 });
 
 async function proposeWrite(t: TestContext, { existing, mode = "supervised" }: { existing?: string; mode?: PermissionMode }) {
-  const directory = await mkdtemp(join(tmpdir(), "byo-write-"));
+  const directory = await mkdtemp(join(tmpdir(), "eta-write-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = existing === undefined ? join(directory, "new", "note.txt") : join(directory, "note.txt");
   if (existing !== undefined) await writeFile(path, existing);
