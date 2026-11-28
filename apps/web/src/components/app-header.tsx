@@ -17,7 +17,7 @@ export function AppHeader({ sidebarOpen, devOpen, onShowSidebar, onNewChat, onTo
             <PanelLeftIcon />
           </Button>
         )}
-        <span className="text-sm font-medium">byo-harness</span>
+        <span className="text-sm font-medium">eta-harness</span>
       </div>
       <div className="flex items-center gap-1">
         {!sidebarOpen && (

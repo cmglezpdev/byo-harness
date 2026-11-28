@@ -4,5 +4,5 @@ export default defineConfig({
   dialect: "sqlite",
   schema: "./src/infrastructure/db/schema.ts",
   out: "./drizzle",
-  dbCredentials: { url: process.env.DATABASE_PATH ?? "data/byo.sqlite" },
+  dbCredentials: { url: process.env.DATABASE_PATH ?? "data/eta.sqlite" },
 });

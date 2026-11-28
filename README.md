@@ -1,4 +1,4 @@
-# byo-harness
+# eta-harness
 
 A local coding-agent harness built on the Vercel AI SDK. It is a learning project.
 
@@ -36,8 +36,8 @@ Send a chat message. When the response finishes, execution pauses there. Inspect
 Breakpoints live in the editor; no `debugger` statements or logging are needed.
 
 To attach to a backend started from a terminal, run
-`pnpm --filter @byo/server dev:debug`, then select **Backend: attach to port 9229**
-and press F5. Start the frontend separately with `pnpm --filter @byo/web dev`.
+`pnpm --filter @eta/server dev:debug`, then select **Backend: attach to port 9229**
+and press F5. Start the frontend separately with `pnpm --filter @eta/web dev`.
 The inspector listens only on `127.0.0.1:9229` and reconnects after a backend restart.
 Other Node inspector clients can connect to the same port.
 
